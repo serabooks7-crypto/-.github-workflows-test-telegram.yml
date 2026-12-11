@@ -1,48 +1,114 @@
 
-name: PK BOT V9 BACKTEST
+import pandas as pd
 
-on:
-  workflow_dispatch:
+from pk_v9_config import TIMEFRAMES
+from pk_v9_signal_only_main import TICKERS, build_timeframes, scan_signal
 
-permissions:
-  contents: read
+TEST_DAYS = 7
+OUTPUT_FILE = "pk_v9_backtest_results.csv"
 
-jobs:
-  backtest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+def main():
+    print("PK BOT V9 SIGNAL-ONLY BACKTEST STARTED")
+    print("Test period:", TEST_DAYS, "days")
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+    results = []
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pandas numpy yfinance
+    for symbol, ticker in TICKERS.items():
+        print("Testing:", symbol)
 
-      - name: Check Python files
-        run: |
-          python -m py_compile \
-            pk_v9_config.py \
-            pk_v9_indicators.py \
-            pk_v9_signal_engine.py \
-            pk_v9_swing.py \
-            pk_v9_monitor.py \
-            pk_v9_backtest.py
+        try:
+            frames = build_timeframes(ticker)
 
-      - name: Run V9 Backtest
-        run: python pk_v9_backtest.py
+            for timeframe in TIMEFRAMES:
+                frame = frames.get(timeframe)
 
-      - name: Upload Backtest Results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PK-V9-Backtest-Results
-          path: pk_v9_backtest_results.csv
-          if-no-files-found: ignore
+                if frame is None or len(frame) < 30:
+                    continue
+
+                if frame.index.tz is not None:
+                    cutoff = (
+                        pd.Timestamp.now(tz=frame.index.tz)
+                        - pd.Timedelta(days=TEST_DAYS)
+                    )
+                else:
+                    cutoff = (
+                        pd.Timestamp.now()
+                        - pd.Timedelta(days=TEST_DAYS)
+                    )
+
+                start_index = next(
+                    (
+                        i for i, timestamp in enumerate(frame.index)
+                        if timestamp >= cutoff
+                    ),
+                    len(frame)
+                )
+
+                for i in range(max(start_index, 29), len(frame)):
+                    historical_frame = frame.iloc[:i + 1]
+
+                    signal = scan_signal(
+                        historical_frame,
+                        symbol,
+                        timeframe
+                    )
+
+                    if signal:
+                        results.append({
+                            "market": signal["symbol"],
+                            "timeframe": signal["timeframe"],
+                            "direction": signal["direction"],
+                            "signal_time": signal["signal_time"],
+                            "rvi_main": round(signal["rvi_main"], 6),
+                            "rvi_signal": round(signal["rvi_signal"], 6)
+                        })
+
+        except Exception as error:
+            print("ERROR:", symbol, str(error))
+
+    columns = [
+        "market",
+        "timeframe",
+        "direction",
+        "signal_time",
+        "rvi_main",
+        "rvi_signal"
+    ]
+
+    result_df = pd.DataFrame(results, columns=columns)
+
+    if not result_df.empty:
+        result_df = result_df.sort_values(
+            by=["signal_time", "market", "timeframe"]
+        )
+
+    result_df.to_csv(OUTPUT_FILE, index=False)
+
+    print("\n========== BACKTEST SUMMARY ==========")
+    print("Total signals:", len(result_df))
+
+    if result_df.empty:
+        print("BUY: 0")
+        print("SELL: 0")
+        print("No qualifying crossover found.")
+    else:
+        print("BUY:", int((result_df["direction"] == "BUY").sum()))
+        print("SELL:", int((result_df["direction"] == "SELL").sum()))
+
+        print("\n--- MARKET / TIMEFRAME BREAKDOWN ---")
+        print(
+            result_df.groupby(
+                ["market", "timeframe", "direction"]
+            ).size().to_string()
+        )
+
+        print("\n--- SIGNAL DETAILS ---")
+        print(result_df.to_string(index=False))
+
+    print("\nCSV SAVED:", OUTPUT_FILE)
+    print("PK BOT V9 SIGNAL-ONLY BACKTEST FINISHED")
+
+
+if __name__ == "__main__":
+    main()
