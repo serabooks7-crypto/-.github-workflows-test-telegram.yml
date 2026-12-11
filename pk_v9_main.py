@@ -17,7 +17,6 @@ from pk_v9_telegram import send_message, send_signal, send_result
 
 TZ = ZoneInfo("Asia/Dhaka")
 
-# Yahoo Finance ticker mapping
 TICKERS = {
     "XAUUSD": "GC=F",
     "XAGUSD": "SI=F",
@@ -38,27 +37,34 @@ def load_state():
                 return json.load(f)
         except Exception:
             pass
+
     return {
         "trades": [],
         "seen": [],
         "last_report_date": ""
     }
 
+
 def save_state(state):
-    with open(STATE_FILE, "w") as f:
+    temp_file = STATE_FILE + ".tmp"
+
+    with open(temp_file, "w") as f:
         json.dump(state, f, indent=2, default=str)
 
-def download_candles(ticker):
+    os.replace(temp_file, STATE_FILE)
+
+
+def download_data(ticker, period, interval):
     df = yf.download(
         ticker,
-        period="60d",
-        interval="15m",
+        period=period,
+        interval=interval,
         progress=False,
         auto_adjust=False,
         threads=False
     )
 
-    if df.empty:
+    if df is None or df.empty:
         return None
 
     if isinstance(df.columns, pd.MultiIndex):
@@ -68,76 +74,90 @@ def download_candles(ticker):
         "Open": "open",
         "High": "high",
         "Low": "low",
-        "Close": "close",
-        "Volume": "volume"
+        "Close": "close"
     })
 
     required = ["open", "high", "low", "close"]
-    df = df[required].dropna()
 
-    if len(df) < 100:
+    if not all(col in df.columns for col in required):
         return None
 
-    # Exclude the latest potentially incomplete candle
-    df = df.iloc[:-1]
+    df = df[required].dropna()
+    df = df.sort_index()
 
-    return df
+    return df if not df.empty else None
 
-def make_timeframes(df):
-    result = {}
 
-    result["15m"] = df.copy()
+def keep_closed_candles(df, minutes):
+    if df is None or df.empty:
+        return df
 
-    for tf, rule in {
-        "30m": "30min",
-        "1h": "1h",
-        "2h": "2h",
-        "4h": "4h"
-    }.items():
-        candles = df.resample(
-            rule,
-            label="right",
-            closed="right"
-        ).agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last"
-        }).dropna()
-
-        # Exclude potentially incomplete last bucket
-        if len(candles) > 1:
-            candles = candles.iloc[:-1]
-
-        result[tf] = candles
-
-    daily = yf.download(
-        TICKERS_CURRENT,
-        period="2y",
-        interval="1d",
-        progress=False,
-        auto_adjust=False
+    now = (
+        pd.Timestamp.now(tz=df.index.tz)
+        if df.index.tz is not None
+        else pd.Timestamp.now()
     )
 
-    if not daily.empty:
-        if isinstance(daily.columns, pd.MultiIndex):
-            daily.columns = daily.columns.get_level_values(0)
+    candle_close_time = (
+        df.index + pd.Timedelta(minutes=minutes)
+    )
 
-        daily = daily.rename(columns={
-            "Open": "open",
-            "High": "high",
-            "Low": "low",
-            "Close": "close"
-        })
+    return df.loc[candle_close_time <= now].copy()
 
-        daily = daily[["open", "high", "low", "close"]].dropna()
 
-        if len(daily) > 1:
+def make_timeframes(df, ticker):
+    result = {}
+
+    # 15-minute closed candles
+    closed_15m = keep_closed_candles(df, 15)
+
+    if closed_15m is not None and not closed_15m.empty:
+        result["15m"] = closed_15m
+
+        # Higher timeframes from 15m data
+        intervals = {
+            "30m": (30, "30min"),
+            "1h": (60, "1h"),
+            "2h": (120, "2h"),
+            "4h": (240, "4h")
+        }
+
+        for timeframe, (minutes, rule) in intervals.items():
+
+            candles = closed_15m.resample(
+                rule,
+                label="left",
+                closed="left",
+                origin="start_day"
+            ).agg({
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last"
+            }).dropna()
+
+            result[timeframe] = keep_closed_candles(
+                candles, minutes
+            )
+
+    # Daily data: exclude today's unfinished daily candle
+    daily = download_data(ticker, "2y", "1d")
+
+    if daily is not None and not daily.empty:
+
+        now = (
+            pd.Timestamp.now(tz=daily.index.tz)
+            if daily.index.tz is not None
+            else pd.Timestamp.now()
+        )
+
+        if daily.index[-1].date() >= now.date():
             daily = daily.iloc[:-1]
 
         result["1d"] = daily
 
     return result
+
 
 def convert_candles(df):
     candles = []
@@ -153,73 +173,101 @@ def convert_candles(df):
 
     return candles
 
+
 def process_market(symbol, ticker, state):
-    global TICKERS_CURRENT
-    TICKERS_CURRENT = ticker
+    print(f"Scanning: {symbol}")
 
-    print("Scanning:", symbol)
-
-    df = download_candles(ticker)
+    df = download_data(ticker, "60d", "15m")
 
     if df is None:
-        print("No intraday data:", symbol)
+        print(f"NO DATA: {symbol}")
         return
 
-    frames = make_timeframes(df)
+    frames = make_timeframes(df, ticker)
 
     for timeframe in TIMEFRAMES:
-        if timeframe not in frames:
-            continue
 
-        frame = frames[timeframe]
+        frame = frames.get(timeframe)
 
-        if len(frame) < 30:
+        if frame is None or frame.empty:
+            print(f"NO CLOSED DATA: {symbol} {timeframe}")
             continue
 
         candles = convert_candles(frame)
 
-        # Signal engine expects the last item to be unfinished.
-        # Duplicate placeholder preserves the latest closed candle.
+        # Monitor existing trades first
+        for trade in state["trades"]:
+
+            if (
+                trade.get("status") == "ACTIVE"
+                and trade.get("symbol") == symbol
+                and trade.get("timeframe") == timeframe
+            ):
+                updated = monitor_trade(
+                    trade,
+                    candles[-1]
+                )
+
+                if updated["status"] != trade["status"]:
+                    updated["result_time"] = (
+                        datetime.now(TZ).isoformat()
+                    )
+
+                    send_result(updated)
+                    trade.update(updated)
+
+                    print(
+                        "TRADE RESULT:",
+                        symbol,
+                        timeframe,
+                        updated["status"]
+                    )
+
+        if len(candles) < 30:
+            print(f"INSUFFICIENT CANDLES: {symbol} {timeframe}")
+            continue
+
+        # Signal engine excludes the final placeholder.
+        # Therefore the latest confirmed closed candle is used.
         signal = generate_signal(
             candles + [candles[-1]],
             symbol,
             timeframe
         )
 
-        # Monitor existing trades
-        for trade in state["trades"]:
-            if (
-                trade.get("status") == "ACTIVE"
-                and trade.get("symbol") == symbol
-                and trade.get("timeframe") == timeframe
-            ):
-                updated = monitor_trade(trade, candles[-1])
-
-                if updated["status"] != trade["status"]:
-                    updated["result_time"] = datetime.now(TZ).isoformat()
-                    send_result(updated)
-                    trade.update(updated)
-
         if not signal:
             continue
 
         signal_key = (
             f"{symbol}_{timeframe}_"
-            f"{signal.get('signal_time')}_{signal['direction']}"
+            f"{signal.get('signal_time')}_"
+            f"{signal['direction']}"
         )
 
         if signal_key in state["seen"]:
             continue
 
-        trade = calculate_trade_levels(signal, candles)
+        trade = calculate_trade_levels(
+            signal,
+            candles
+        )
 
         if not trade:
+            print("NO VALID SWING:", signal_key)
             continue
 
         trade["signal_id"] = signal_key
 
-        chart = generate_signal_chart(candles, trade)
+        try:
+            chart = generate_signal_chart(
+                candles,
+                trade
+            )
+        except Exception as error:
+            print("CHART ERROR:", str(error))
+            chart = None
 
+        # Send Telegram signal before recording it as sent
         send_signal(trade, chart)
 
         state["trades"].append(trade)
@@ -227,22 +275,45 @@ def process_market(symbol, ticker, state):
 
         print("SIGNAL SENT:", signal_key)
 
+
 def daily_report(state):
     now = datetime.now(TZ)
     today = now.strftime("%Y-%m-%d")
 
-    if now.hour != 0 or state.get("last_report_date") == today:
+    if now.hour != 0:
+        return
+
+    if state.get("last_report_date") == today:
         return
 
     trades = state["trades"]
 
-    wins = sum(t.get("status") == "TP_HIT" for t in trades)
-    losses = sum(t.get("status") == "SL_HIT" for t in trades)
-    active = sum(t.get("status") == "ACTIVE" for t in trades)
-    ambiguous = sum(t.get("status") == "AMBIGUOUS" for t in trades)
+    wins = sum(
+        t.get("status") == "TP_HIT"
+        for t in trades
+    )
+
+    losses = sum(
+        t.get("status") == "SL_HIT"
+        for t in trades
+    )
+
+    active = sum(
+        t.get("status") == "ACTIVE"
+        for t in trades
+    )
+
+    ambiguous = sum(
+        t.get("status") == "AMBIGUOUS"
+        for t in trades
+    )
 
     completed = wins + losses
-    win_rate = wins / completed * 100 if completed else 0
+
+    win_rate = (
+        wins / completed * 100
+        if completed else 0
+    )
 
     message = (
         "PK BOT V9 - DAILY REPORT\n"
@@ -257,29 +328,43 @@ def daily_report(state):
     send_message(message)
     state["last_report_date"] = today
 
+
 def main():
     print("PK BOT V9 STARTED")
+    print("Scan interval: 5 minutes")
+    print("Candle rule: CLOSED CANDLES ONLY")
 
     state = load_state()
 
-    for symbol in MARKETS:
-        ticker = TICKERS.get(symbol)
+    for symbol, ticker in TICKERS.items():
 
-        if not ticker:
+        if symbol not in MARKETS:
             continue
 
         try:
-            process_market(symbol, ticker, state)
+            process_market(
+                symbol,
+                ticker,
+                state
+            )
+
             save_state(state)
 
         except Exception as error:
-            print("ERROR:", symbol, str(error))
+            print(
+                f"ERROR: {symbol}: {str(error)}"
+            )
             traceback.print_exc()
 
-    daily_report(state)
+    try:
+        daily_report(state)
+    except Exception as error:
+        print("DAILY REPORT ERROR:", str(error))
+
     save_state(state)
 
     print("PK BOT V9 FINISHED")
+
 
 if __name__ == "__main__":
     main()
