@@ -4,7 +4,7 @@ name: PK BOT V9 LIVE
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   push:
     paths:
       - "pk_v9_*.py"
