@@ -1,25 +1,18 @@
 
-import json
-import os
-import traceback
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
+import time
 import pandas as pd
 import yfinance as yf
 
-from pk_v9_config import MARKETS, TIMEFRAMES
-from pk_v9_indicators import calculate_rvi, check_rvi_crossover
+from pk_v9_indicators import calculate_rvi
 from pk_v9_telegram import send_message
+from pk_v9_config import TIMEFRAMES
 
-TZ = ZoneInfo("Asia/Dhaka")
+BOT_NAME = "PK BOT V9 SIGNAL ONLY"
 
-BUY_ZONE_LOW = -0.600
-BUY_ZONE_HIGH = -0.400
-SELL_ZONE_LOW = 0.400
-SELL_ZONE_HIGH = 0.600
-
-STATE_FILE = "pk_v9_state.json"
+BUY_LOW = -0.600
+BUY_HIGH = -0.400
+SELL_LOW = 0.400
+SELL_HIGH = 0.600
 
 TICKERS = {
     "XAUUSD": "GC=F",
@@ -34,55 +27,47 @@ TICKERS = {
     "SP500": "^GSPC",
 }
 
+INTERVALS = {
+    "15m": "15m",
+    "30m": "30m",
+    "1h": "1h",
+    "2h": "60m",
+    "4h": "60m",
+    "1d": "1d",
+}
 
-def load_state():
-    if os.path.exists(STATE_FILE):
-        try:
-            with open(STATE_FILE, "r") as file:
-                state = json.load(file)
-                if "seen" not in state:
-                    state["seen"] = []
-                return state
-        except Exception:
-            pass
-
-    return {"seen": []}
-
-
-def save_state(state):
-    with open(STATE_FILE, "w") as file:
-        json.dump(state, file, indent=2, default=str)
+sent_signals = set()
 
 
 def download_data(ticker, interval="15m", period="60d"):
-    df = yf.download(
-        ticker,
-        period=period,
-        interval=interval,
-        progress=False,
-        auto_adjust=False,
-        threads=False
-    )
+    try:
+        data = yf.download(
+            ticker,
+            interval=interval,
+            period=period,
+            auto_adjust=False,
+            progress=False,
+            threads=False
+        )
 
-    if df.empty:
+        if data is None or data.empty:
+            return None
+
+        if isinstance(data.columns, pd.MultiIndex):
+            data.columns = data.columns.get_level_values(0)
+
+        data.columns = [str(c).lower() for c in data.columns]
+
+        required = ["open", "high", "low", "close"]
+        if not all(c in data.columns for c in required):
+            return None
+
+        data = data[required].dropna()
+        return data
+
+    except Exception as error:
+        print("DOWNLOAD ERROR:", ticker, error)
         return None
-
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-
-    df = df.rename(columns={
-        "Open": "open",
-        "High": "high",
-        "Low": "low",
-        "Close": "close"
-    })
-
-    required = ["open", "high", "low", "close"]
-
-    if not all(column in df.columns for column in required):
-        return None
-
-    return df[required].dropna()
 
 
 def build_timeframes(ticker):
@@ -91,23 +76,16 @@ def build_timeframes(ticker):
     if base is None or len(base) < 100:
         return {}
 
-    # Exclude the latest potentially incomplete 15m candle.
-    base = base.iloc[:-1]
+    frames = {"15m": base}
 
-    frames = {"15m": base.copy()}
-
-    rules = {
+    for tf, rule in {
         "30m": "30min",
         "1h": "1h",
         "2h": "2h",
-        "4h": "4h"
-    }
-
-    for timeframe, rule in rules.items():
-        frame = base.resample(
-            rule,
-            label="right",
-            closed="right"
+        "4h": "4h",
+    }.items():
+        frames[tf] = base.resample(
+            rule, label="right", closed="right"
         ).agg({
             "open": "first",
             "high": "max",
@@ -115,17 +93,9 @@ def build_timeframes(ticker):
             "close": "last"
         }).dropna()
 
-        # Exclude the latest resampled bucket conservatively.
-        if len(frame) > 1:
-            frame = frame.iloc[:-1]
-
-        frames[timeframe] = frame
-
     daily = download_data(ticker, "1d", "2y")
-
-    if daily is not None and len(daily) > 1:
-        # Exclude the latest potentially incomplete daily candle.
-        frames["1d"] = daily.iloc[:-1]
+    if daily is not None:
+        frames["1d"] = daily
 
     return frames
 
@@ -134,120 +104,113 @@ def scan_signal(frame, symbol, timeframe):
     if frame is None or len(frame) < 30:
         return None
 
-    candles = []
+    # Ignore the currently forming candle.
+    closed = frame.iloc[:-1].copy()
 
-    for timestamp, row in frame.iterrows():
-        candles.append({
-            "time": str(timestamp),
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"])
-        })
+    if len(closed) < 30:
+        return None
+
+    candles = [
+        {
+            "open": float(row.open),
+            "high": float(row.high),
+            "low": float(row.low),
+            "close": float(row.close),
+        }
+        for row in closed.itertuples()
+    ]
 
     rvi = calculate_rvi(candles)
+
     main = rvi["main"]
     signal = rvi["signal"]
 
-    crossover = check_rvi_crossover(main, signal)
-
-    if crossover is None:
+    if len(main) < 2 or len(signal) < 2:
         return None
 
-    current_main = main[-1]
-    current_signal = signal[-1]
+    previous_main = float(main[-2])
+    current_main = float(main[-1])
+    previous_signal = float(signal[-2])
+    current_signal = float(signal[-1])
 
-    if current_main is None or current_signal is None:
+    direction = None
+
+    if (
+        BUY_LOW <= current_main <= BUY_HIGH
+        and previous_main <= previous_signal
+        and current_main > current_signal
+    ):
+        direction = "BUY"
+
+    elif (
+        SELL_LOW <= current_main <= SELL_HIGH
+        and previous_main >= previous_signal
+        and current_main < current_signal
+    ):
+        direction = "SELL"
+
+    if direction is None:
         return None
 
-    if crossover == "BUY":
-        if not (BUY_ZONE_LOW <= current_main <= BUY_ZONE_HIGH):
-            return None
-
-    elif crossover == "SELL":
-        if not (SELL_ZONE_LOW <= current_main <= SELL_ZONE_HIGH):
-            return None
-
-    else:
-        return None
-
-    candle = candles[-1]
+    signal_time = str(closed.index[-1])
 
     return {
         "symbol": symbol,
         "timeframe": timeframe,
-        "direction": crossover,
+        "direction": direction,
         "rvi_main": current_main,
         "rvi_signal": current_signal,
-        "signal_time": candle["time"]
+        "signal_time": signal_time,
     }
 
 
-def send_trade_signal(signal):
-    direction = signal["direction"]
-
-    message = (
-        "PK BOT V9 - RVI CROSSOVER\n\n"
-        f"Signal: {direction}\n"
-        f"Market: {signal['symbol']}\n"
-        f"Timeframe: {signal['timeframe']}\n"
-        f"RVI Main: {signal['rvi_main']:.4f}\n"
-        f"RVI Signal: {signal['rvi_signal']:.4f}\n"
-        f"Signal Candle: {signal['signal_time']}\n\n"
-        "Condition: Zone + Closed Candle Crossover"
-    )
-
-    return send_message(message)
-
-
 def main():
-    print("PK BOT V9 SIGNAL-ONLY STARTED")
+    print(BOT_NAME, "STARTED")
 
-    state = load_state()
-    sent_count = 0
+    total = 0
 
     for symbol, ticker in TICKERS.items():
         print("Scanning:", symbol)
 
-        try:
-            frames = build_timeframes(ticker)
+        frames = build_timeframes(ticker)
 
-            for timeframe in TIMEFRAMES:
-                frame = frames.get(timeframe)
+        for timeframe in TIMEFRAMES:
+            frame = frames.get(timeframe)
 
-                if frame is None:
-                    continue
+            if frame is None:
+                continue
 
-                signal = scan_signal(frame, symbol, timeframe)
+            result = scan_signal(frame, symbol, timeframe)
 
-                if not signal:
-                    continue
+            if result is None:
+                continue
 
-                signal_key = (
-                    f"{symbol}_{timeframe}_"
-                    f"{signal['signal_time']}_{signal['direction']}"
-                )
+            key = (
+                result["symbol"],
+                result["timeframe"],
+                result["direction"],
+                result["signal_time"]
+            )
 
-                if signal_key in state["seen"]:
-                    continue
+            if key in sent_signals:
+                continue
 
-                send_trade_signal(signal)
+            message = (
+                f"PK BOT V9\n\n"
+                f"Market: {result['symbol']}\n"
+                f"Timeframe: {result['timeframe']}\n"
+                f"Signal: {result['direction']}\n"
+                f"RVI Main: {result['rvi_main']:.4f}\n"
+                f"RVI Signal: {result['rvi_signal']:.4f}\n"
+                f"Candle: {result['signal_time']}"
+            )
 
-                state["seen"].append(signal_key)
-                state["seen"] = state["seen"][-5000:]
-                save_state(state)
+            send_message(message)
+            sent_signals.add(key)
+            total += 1
 
-                sent_count += 1
-                print("SIGNAL SENT:", signal_key)
-
-        except Exception as error:
-            print("ERROR:", symbol, str(error))
-            traceback.print_exc()
-
-    save_state(state)
-
-    print("Signals sent:", sent_count)
-    print("PK BOT V9 SIGNAL-ONLY FINISHED")
+    print("Signals sent:", total)
+    print(BOT_NAME, "FINISHED")
 
 
 if __name__ == "__main__":
