@@ -36,26 +36,21 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy yfinance matplotlib requests
+          pip install pandas numpy yfinance requests
 
       - name: Check Python files
         run: |
           python -m py_compile \
             pk_v9_config.py \
             pk_v9_indicators.py \
-            pk_v9_signal_engine.py \
-            pk_v9_swing.py \
-            pk_v9_monitor.py \
-            pk_v9_chart.py \
             pk_v9_telegram.py \
-            pk_v9_report.py \
-            pk_v9_main.py
+            pk_v9_signal_only_main.py
 
-      - name: Run PK BOT V9
+      - name: Run PK BOT V9 Signal Only
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python pk_v9_main.py
+        run: python pk_v9_signal_only_main.py
 
       - name: Save bot state
         if: always()
@@ -65,7 +60,7 @@ jobs:
           if [ -f pk_v9_state.json ]; then
             git add pk_v9_state.json
             if ! git diff --cached --quiet; then
-              git commit -m "Update PK BOT V9 state"
+              git commit -m "Update PK BOT V9 signal state"
               git push origin HEAD:main
             fi
           fi
