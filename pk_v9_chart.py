@@ -1,5 +1,6 @@
 
 import os
+import re
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -8,7 +9,6 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
-
 from matplotlib.patches import Rectangle
 
 
@@ -19,16 +19,16 @@ SWING_LEFT = 3
 SWING_RIGHT = 3
 
 
-# =========================================
-# PREPARE DATA
-# =========================================
-
 def _prepare_frame(frame):
-
     data = frame.copy()
 
     if not isinstance(data.index, pd.DatetimeIndex):
-        data.index = pd.to_datetime(data.index, utc=True)
+        data.index = pd.to_datetime(
+            data.index,
+            errors="coerce"
+        )
+
+    data = data.loc[~data.index.isna()].copy()
 
     if data.index.tz is None:
         data.index = data.index.tz_localize("UTC")
@@ -36,560 +36,466 @@ def _prepare_frame(frame):
     data.index = data.index.tz_convert("Asia/Dhaka")
 
     data.columns = [
-        str(col).lower() for col in data.columns
+        str(c).lower() for c in data.columns
     ]
 
-    required = ["open", "high", "low", "close"]
-
-    for col in required:
+    for col in ["open", "high", "low", "close"]:
         if col not in data.columns:
-            raise ValueError(f"Missing column: {col}")
+            raise ValueError(f"Missing OHLC column: {col}")
 
         data[col] = pd.to_numeric(
-            data[col], errors="coerce"
+            data[col],
+            errors="coerce"
         )
 
-    data = data.dropna(subset=required)
-    data = data[~data.index.duplicated(keep="last")]
-    data = data.sort_index()
+    data = data.dropna(
+        subset=["open", "high", "low", "close"]
+    )
 
-    return data
+    data = data[
+        ~data.index.duplicated(keep="last")
+    ]
+
+    return data.sort_index()
 
 
-# =========================================
-# ATR
-# =========================================
+def _heiken_ashi(data):
+    ha = pd.DataFrame(index=data.index)
 
-def _atr(data, period=14):
+    ha["close"] = (
+        data["open"] +
+        data["high"] +
+        data["low"] +
+        data["close"]
+    ) / 4
 
-    high = data["high"]
-    low = data["low"]
-    close = data["close"]
+    ha_open = np.zeros(len(data))
 
-    previous_close = close.shift(1)
+    if len(data) == 0:
+        return ha
 
-    tr = pd.concat(
+    ha_open[0] = (
+        data["open"].iloc[0] +
+        data["close"].iloc[0]
+    ) / 2
+
+    for i in range(1, len(data)):
+        ha_open[i] = (
+            ha_open[i - 1] +
+            ha["close"].iloc[i - 1]
+        ) / 2
+
+    ha["open"] = ha_open
+
+    ha["high"] = pd.concat(
         [
-            high - low,
-            (high - previous_close).abs(),
-            (low - previous_close).abs()
+            data["high"],
+            ha["open"],
+            ha["close"]
         ],
         axis=1
     ).max(axis=1)
 
-    return tr.rolling(
-        period,
-        min_periods=1
-    ).mean()
+    ha["low"] = pd.concat(
+        [
+            data["low"],
+            ha["open"],
+            ha["close"]
+        ],
+        axis=1
+    ).min(axis=1)
+
+    return ha[
+        ["open", "high", "low", "close"]
+    ]
 
 
-# =========================================
-# CONFIRMED SWING POINTS
-# =========================================
-
-def _pivots(data):
-
-    highs = data["high"].to_numpy(dtype=float)
-    lows = data["low"].to_numpy(dtype=float)
-
-    swing_highs = []
-    swing_lows = []
-
-    left = SWING_LEFT
-    right = SWING_RIGHT
-
-    for i in range(left, len(data) - right):
-
-        high_window = highs[i-left:i+right+1]
-        low_window = lows[i-left:i+right+1]
-
-        if highs[i] == np.max(high_window):
-            if np.sum(high_window == highs[i]) == 1:
-                swing_highs.append((i, highs[i]))
-
-        if lows[i] == np.min(low_window):
-            if np.sum(low_window == lows[i]) == 1:
-                swing_lows.append((i, lows[i]))
-
-    return swing_highs, swing_lows
-
-
-# =========================================
-# ORDER BLOCKS
-# =========================================
-
-def _draw_order_blocks(ax, data, x):
+def _find_pivots(data):
+    highs = []
+    lows = []
 
     count = len(data)
 
-    if count < 3:
-        return
+    for i in range(
+        SWING_LEFT,
+        count - SWING_RIGHT
+    ):
 
-    candle_width = (x[1] - x[0]) * 0.68
-    start = max(1, count - 90)
-
-    for i in range(start, count - 1):
-
-        candle = data.iloc[i]
-        next_candle = data.iloc[i + 1]
-
-        o = float(candle["open"])
-        c = float(candle["close"])
-        h = float(candle["high"])
-        l = float(candle["low"])
-
-        no = float(next_candle["open"])
-        nc = float(next_candle["close"])
-
-        body = abs(c - o)
-        candle_range = h - l
-
-        if candle_range <= 0:
-            continue
-
-        next_body = abs(nc - no)
-        displacement = next_body >= body * 1.2
-
-        bullish_ob = (
-            c < o
-            and nc > no
-            and nc > h
-            and displacement
-        )
-
-        bearish_ob = (
-            c > o
-            and nc < no
-            and nc < l
-            and displacement
-        )
-
-        if bullish_ob:
-
-            bottom = l
-            top = max(o, c)
-
-            ax.add_patch(Rectangle(
-                (x[i] - candle_width / 2, bottom),
-                candle_width,
-                max(top - bottom, candle_range * 0.03),
-                facecolor="#16a34a",
-                edgecolor="#22c55e",
-                alpha=0.20
-            ))
-
-            ax.text(
-                x[i], top,
-                "Bullish OB",
-                color="#22c55e",
-                fontsize=7,
-                ha="center",
-                va="bottom"
-            )
-
-            shadow_top = l + candle_range * 0.25
-
-            ax.add_patch(Rectangle(
-                (x[i] - candle_width / 2, bottom),
-                candle_width,
-                max(shadow_top - bottom, candle_range * 0.03),
-                facecolor="#86efac",
-                edgecolor="#86efac",
-                alpha=0.35
-            ))
-
-            ax.text(
-                x[i], bottom,
-                "Shadow OB",
-                color="#86efac",
-                fontsize=6,
-                ha="center",
-                va="top"
-            )
-
-        elif bearish_ob:
-
-            bottom = min(o, c)
-            top = h
-
-            ax.add_patch(Rectangle(
-                (x[i] - candle_width / 2, bottom),
-                candle_width,
-                max(top - bottom, candle_range * 0.03),
-                facecolor="#dc2626",
-                edgecolor="#ef4444",
-                alpha=0.20
-            ))
-
-            ax.text(
-                x[i], bottom,
-                "Bearish OB",
-                color="#ef4444",
-                fontsize=7,
-                ha="center",
-                va="top"
-            )
-
-            shadow_bottom = h - candle_range * 0.25
-
-            ax.add_patch(Rectangle(
-                (x[i] - candle_width / 2, shadow_bottom),
-                candle_width,
-                max(top - shadow_bottom, candle_range * 0.03),
-                facecolor="#fca5a5",
-                edgecolor="#fca5a5",
-                alpha=0.35
-            ))
-
-            ax.text(
-                x[i], top,
-                "Shadow OB",
-                color="#fca5a5",
-                fontsize=6,
-                ha="center",
-                va="bottom"
-            )
-
-
-# =========================================
-# EQH / EQL
-# =========================================
-
-def _draw_eqh_eql(ax, data, x, swing_highs, swing_lows):
-
-    atr = float(_atr(data).iloc[-1])
-
-    tolerance = max(atr * 0.10, 0.000001)
-
-    # Equal highs
-    used = set()
-
-    for i, (index, price) in enumerate(swing_highs):
-
-        if index < len(data) - 100:
-            continue
-
-        for j, (index2, price2) in enumerate(swing_highs):
-
-            if j <= i or index2 < len(data) - 100:
-                continue
-
-            if abs(price - price2) <= tolerance:
-
-                level = (price + price2) / 2
-
-                if (i, j) not in used:
-
-                    ax.hlines(
-                        level,
-                        x[index],
-                        x[-1],
-                        color="#f97316",
-                        linestyle="--",
-                        linewidth=1
-                    )
-
-                    ax.text(
-                        x[-1],
-                        level,
-                        " EQH",
-                        color="#f97316",
-                        fontsize=7
-                    )
-
-                    used.add((i, j))
-
-    # Equal lows
-    used = set()
-
-    for i, (index, price) in enumerate(swing_lows):
-
-        if index < len(data) - 100:
-            continue
-
-        for j, (index2, price2) in enumerate(swing_lows):
-
-            if j <= i or index2 < len(data) - 100:
-                continue
-
-            if abs(price - price2) <= tolerance:
-
-                level = (price + price2) / 2
-
-                if (i, j) not in used:
-
-                    ax.hlines(
-                        level,
-                        x[index],
-                        x[-1],
-                        color="#a78bfa",
-                        linestyle="--",
-                        linewidth=1
-                    )
-
-                    ax.text(
-                        x[-1],
-                        level,
-                        " EQL",
-                        color="#a78bfa",
-                        fontsize=7
-                    )
-
-                    used.add((i, j))
-
-
-# =========================================
-# LIQUIDITY SWEEP
-# =========================================
-
-def _draw_liquidity_sweeps(
-    ax, data, x, swing_highs, swing_lows
-):
-
-    highs = data["high"].to_numpy(dtype=float)
-    lows = data["low"].to_numpy(dtype=float)
-    closes = data["close"].to_numpy(dtype=float)
-
-    start = max(1, len(data) - 60)
-
-    for i in range(start, len(data)):
-
-        previous_high_levels = [
-            price for pivot_index, price in swing_highs
-            if pivot_index < i
-            and price < highs[i]
-            and price > closes[i]
+        left_high = data["high"].iloc[
+            i - SWING_LEFT:i
         ]
 
-        previous_low_levels = [
-            price for pivot_index, price in swing_lows
-            if pivot_index < i
-            and price > lows[i]
-            and price < closes[i]
+        right_high = data["high"].iloc[
+            i + 1:i + SWING_RIGHT + 1
         ]
 
-        if previous_high_levels:
+        left_low = data["low"].iloc[
+            i - SWING_LEFT:i
+        ]
 
-            level = max(previous_high_levels)
+        right_low = data["low"].iloc[
+            i + 1:i + SWING_RIGHT + 1
+        ]
 
-            if highs[i] > level and closes[i] < level:
+        current_high = data["high"].iloc[i]
+        current_low = data["low"].iloc[i]
 
-                ax.annotate(
-                    "BSL Sweep",
-                    xy=(x[i], highs[i]),
-                    xytext=(
-                        x[i],
-                        highs[i] + (highs[i] - lows[i]) * 0.5
-                    ),
-                    color="#f97316",
-                    fontsize=7,
-                    ha="center",
-                    arrowprops={
-                        "arrowstyle": "->",
-                        "color": "#f97316",
-                        "lw": 1
-                    }
-                )
+        if (
+            current_high > left_high.max()
+            and current_high > right_high.max()
+        ):
+            highs.append((i, current_high))
 
-        if previous_low_levels:
+        if (
+            current_low < left_low.min()
+            and current_low < right_low.min()
+        ):
+            lows.append((i, current_low))
 
-            level = min(previous_low_levels)
-
-            if lows[i] < level and closes[i] > level:
-
-                ax.annotate(
-                    "SSL Sweep",
-                    xy=(x[i], lows[i]),
-                    xytext=(
-                        x[i],
-                        lows[i] - (highs[i] - lows[i]) * 0.5
-                    ),
-                    color="#a78bfa",
-                    fontsize=7,
-                    ha="center",
-                    arrowprops={
-                        "arrowstyle": "->",
-                        "color": "#a78bfa",
-                        "lw": 1
-                    }
-                )
+    return highs, lows
 
 
-# =========================================
-# TRENDLINES
-# =========================================
+def _draw_trendline(ax, x, data):
 
-def _draw_trendlines(ax, data, x, swing_highs, swing_lows):
+    swing_highs, swing_lows = _find_pivots(data)
 
+    # Uptrend: Higher Lows
     if len(swing_lows) >= 2:
 
-        a, b = swing_lows[-2], swing_lows[-1]
+        first = swing_lows[-2]
+        second = swing_lows[-1]
 
-        if b[1] > a[1] and b[0] > a[0]:
-
-            y_values = np.interp(
-                [0, len(data) - 1],
-                [a[0], b[0]],
-                [a[1], b[1]]
-            )
+        if second[1] > first[1]:
 
             slope = (
-                (b[1] - a[1]) / (b[0] - a[0])
+                second[1] - first[1]
+            ) / (
+                second[0] - first[0]
             )
 
-            end_price = b[1] + slope * (
-                len(data) - 1 - b[0]
+            end_price = (
+                first[1] +
+                slope * (len(data) - 1 - first[0])
             )
 
             ax.plot(
-                [x[a[0]], x[-1]],
-                [a[1], end_price],
-                color="#22c55e",
-                linewidth=1.3,
-                linestyle="-.",
-                label="Uptrend"
+                [x[first[0]], x[-1]],
+                [first[1], end_price],
+                color="#00D68F",
+                linewidth=1.8,
+                linestyle="--",
+                label="Uptrend",
+                zorder=5
             )
 
+    # Downtrend: Lower Highs
     if len(swing_highs) >= 2:
 
-        a, b = swing_highs[-2], swing_highs[-1]
+        first = swing_highs[-2]
+        second = swing_highs[-1]
 
-        if b[1] < a[1] and b[0] > a[0]:
+        if second[1] < first[1]:
 
             slope = (
-                (b[1] - a[1]) / (b[0] - a[0])
+                second[1] - first[1]
+            ) / (
+                second[0] - first[0]
             )
 
-            end_price = b[1] + slope * (
-                len(data) - 1 - b[0]
+            end_price = (
+                first[1] +
+                slope * (len(data) - 1 - first[0])
             )
 
             ax.plot(
-                [x[a[0]], x[-1]],
-                [a[1], end_price],
-                color="#ef4444",
-                linewidth=1.3,
-                linestyle="-.",
-                label="Downtrend"
+                [x[first[0]], x[-1]],
+                [first[1], end_price],
+                color="#FF5964",
+                linewidth=1.8,
+                linestyle="--",
+                label="Downtrend",
+                zorder=5
             )
 
 
-# =========================================
-# CREATE FINAL CHART
-# =========================================
+def _draw_pnl_position(ax, x, candle_width, trade):
+
+    try:
+        entry = float(trade["entry"])
+        sl = float(trade["sl"])
+        tp = float(trade["tp"])
+
+        direction = str(
+            trade.get("direction", "")
+        ).upper()
+
+        is_buy = direction in ["BUY", "LONG"]
+
+        if direction not in [
+            "BUY", "LONG", "SELL", "SHORT"
+        ]:
+            return
+
+        if entry <= 0:
+            return
+
+        if is_buy:
+            valid = sl < entry < tp
+        else:
+            valid = tp < entry < sl
+
+        if not valid:
+            print("PNL DRAWING SKIPPED: Invalid trade levels")
+            return
+
+        risk = abs(entry - sl)
+        reward = abs(tp - entry)
+
+        if risk <= 0:
+            return
+
+        reward_percent = (reward / entry) * 100
+        risk_percent = (risk / entry) * 100
+        rr = reward / risk
+
+        # Position box on the right side of chart
+        box_x = x[-1] + candle_width * 2
+        box_width = candle_width * 10
+
+        profit_bottom = min(entry, tp)
+        profit_height = abs(tp - entry)
+
+        risk_bottom = min(entry, sl)
+        risk_height = abs(sl - entry)
+
+        # Green Profit Zone
+        ax.add_patch(
+            Rectangle(
+                (box_x, profit_bottom),
+                box_width,
+                profit_height,
+                facecolor="#00C781",
+                edgecolor="#00C781",
+                alpha=0.20,
+                linewidth=1.0,
+                zorder=2
+            )
+        )
+
+        # Red Risk Zone
+        ax.add_patch(
+            Rectangle(
+                (box_x, risk_bottom),
+                box_width,
+                risk_height,
+                facecolor="#FF4D5A",
+                edgecolor="#FF4D5A",
+                alpha=0.20,
+                linewidth=1.0,
+                zorder=2
+            )
+        )
+
+        # Entry Level
+        ax.plot(
+            [box_x - candle_width, box_x + box_width],
+            [entry, entry],
+            color="#42B8FF",
+            linewidth=1.4,
+            linestyle="-",
+            zorder=6
+        )
+
+        # Target Level
+        ax.plot(
+            [box_x, box_x + box_width],
+            [tp, tp],
+            color="#00D68F",
+            linewidth=1.0,
+            linestyle="--",
+            zorder=6
+        )
+
+        # Stop Level
+        ax.plot(
+            [box_x, box_x + box_width],
+            [sl, sl],
+            color="#FF5964",
+            linewidth=1.0,
+            linestyle="--",
+            zorder=6
+        )
+
+        # P&L Labels
+        label_x = box_x + box_width + candle_width
+
+        ax.text(
+            label_x,
+            tp,
+            f"TP  +{reward_percent:.2f}%",
+            color="#00D68F",
+            fontsize=8,
+            fontweight="bold",
+            va="center"
+        )
+
+        ax.text(
+            label_x,
+            entry,
+            f"ENTRY  {entry:.5f}",
+            color="#42B8FF",
+            fontsize=8,
+            fontweight="bold",
+            va="center"
+        )
+
+        ax.text(
+            label_x,
+            sl,
+            f"SL  -{risk_percent:.2f}%",
+            color="#FF5964",
+            fontsize=8,
+            fontweight="bold",
+            va="center"
+        )
+
+        # Position summary
+        summary = (
+            f"TARGET P&L: +{reward_percent:.2f}%\n"
+            f"STOP RISK: -{risk_percent:.2f}%\n"
+            f"RISK / REWARD: 1:{rr:.2f}"
+        )
+
+        ax.text(
+            0.985,
+            0.97,
+            summary,
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=9,
+            color="white",
+            linespacing=1.7,
+            bbox=dict(
+                boxstyle="round,pad=0.6",
+                facecolor="#182235",
+                edgecolor="#35445D",
+                alpha=0.95
+            ),
+            zorder=10
+        )
+
+    except Exception as error:
+        print(f"PNL DRAWING ERROR: {error}")
+
 
 def create_chart(frame, trade):
 
     try:
-
         data = _prepare_frame(frame)
 
         if len(data) < 20:
-            print("CHART ERROR: Not enough candles")
-            return None
+            raise ValueError(
+                "Not enough candles for chart"
+            )
 
         data = data.tail(CHART_CANDLES).copy()
+
+        ha = _heiken_ashi(data)
 
         x = mdates.date2num(
             data.index.to_pydatetime()
         )
 
-        fig, ax = plt.subplots(figsize=(16, 9))
+        fig, ax = plt.subplots(
+            figsize=(16, 8),
+            dpi=120
+        )
 
-        fig.patch.set_facecolor("#0b1220")
-        ax.set_facecolor("#0b1220")
+        fig.patch.set_facecolor("#0B1220")
+        ax.set_facecolor("#0B1220")
 
         candle_width = (
-            (x[1] - x[0]) * 0.68
+            np.median(np.diff(x)) * 0.65
+            if len(x) > 1
+            else 0.01
         )
 
-        # Candlesticks
-        for i in range(len(data)):
+        # Heiken Ashi Candles
+        for i in range(len(ha)):
 
-            candle = data.iloc[i]
+            open_price = ha["open"].iloc[i]
+            close_price = ha["close"].iloc[i]
+            high_price = ha["high"].iloc[i]
+            low_price = ha["low"].iloc[i]
 
-            o = float(candle["open"])
-            h = float(candle["high"])
-            l = float(candle["low"])
-            c = float(candle["close"])
+            bullish = close_price >= open_price
 
-            color = (
-                "#22c55e"
-                if c >= o
-                else "#ef4444"
+            candle_color = (
+                "#00C781" if bullish else "#FF4D5A"
             )
 
-            ax.vlines(
-                x[i], l, h,
-                color=color,
-                linewidth=1
+            ax.plot(
+                [x[i], x[i]],
+                [low_price, high_price],
+                color=candle_color,
+                linewidth=1.0,
+                zorder=3
             )
 
-            ax.add_patch(Rectangle(
-                (x[i] - candle_width / 2, min(o, c)),
+            body_bottom = min(
+                open_price,
+                close_price
+            )
+
+            body_height = abs(
+                close_price - open_price
+            )
+
+            if body_height == 0:
+                body_height = 0.000001
+
+            candle = Rectangle(
+                (
+                    x[i] - candle_width / 2,
+                    body_bottom
+                ),
                 candle_width,
-                max(abs(c - o), 0.000001),
-                facecolor=color,
-                edgecolor=color
-            ))
+                body_height,
+                facecolor=candle_color,
+                edgecolor=candle_color,
+                linewidth=0.5,
+                zorder=4
+            )
 
-        # Market structure drawings
-        swing_highs, swing_lows = _pivots(data)
+            ax.add_patch(candle)
 
-        _draw_order_blocks(ax, data, x)
+        # Trendline only
+        _draw_trendline(ax, x, data)
 
-        _draw_eqh_eql(
-            ax, data, x,
-            swing_highs, swing_lows
-        )
-
-        _draw_liquidity_sweeps(
-            ax, data, x,
-            swing_highs, swing_lows
-        )
-
-        _draw_trendlines(
-            ax, data, x,
-            swing_highs, swing_lows
-        )
-
-        # Entry / SL / TP
-        entry = float(trade["entry"])
-        sl = float(trade["sl"])
-        tp = float(trade["tp"])
-
-        ax.axhline(
-            entry,
-            color="#38bdf8",
-            linewidth=1.5,
-            label=f"ENTRY: {entry:.5f}"
-        )
-
-        ax.axhline(
-            sl,
-            color="#ef4444",
-            linestyle="--",
-            linewidth=1.5,
-            label=f"SL: {sl:.5f}"
-        )
-
-        ax.axhline(
-            tp,
-            color="#22c55e",
-            linestyle="--",
-            linewidth=1.5,
-            label=f"TP: {tp:.5f}"
+        # TradingView-style P&L Position
+        _draw_pnl_position(
+            ax,
+            x,
+            candle_width,
+            trade
         )
 
         symbol = trade.get("symbol", "MARKET")
         timeframe = trade.get("timeframe", "")
-        direction = trade.get("direction", "SIGNAL")
+        direction = trade.get("direction", "")
 
         ax.set_title(
             f"PK BOT V9 | {symbol} | {timeframe} | {direction}",
             color="white",
             fontsize=14,
-            fontweight="bold"
+            fontweight="bold",
+            pad=12
+        )
+
+        ax.set_ylabel(
+            "Price",
+            color="white"
         )
 
         ax.set_xlabel(
@@ -597,39 +503,51 @@ def create_chart(frame, trade):
             color="white"
         )
 
-        ax.set_ylabel("Price", color="white")
-
         ax.xaxis_date()
 
         ax.xaxis.set_major_formatter(
             mdates.DateFormatter(
-                "%d %b %H:%M",
+                "%d Dec %H:%M",
                 tz=data.index.tz
             )
         )
 
         ax.tick_params(
             axis="both",
-            colors="#cbd5e1",
+            colors="#D0D7E2",
             labelsize=8
         )
 
         ax.grid(
             True,
-            color="#334155",
-            alpha=0.35,
-            linestyle=":"
+            color="#263247",
+            linestyle=":",
+            linewidth=0.5,
+            alpha=0.45
         )
 
-        ax.legend(
-            loc="upper left",
-            facecolor="#1e293b",
-            edgecolor="#475569",
-            labelcolor="white",
-            fontsize=8
+        for spine in ax.spines.values():
+            spine.set_color("#263247")
+
+        handles, labels = ax.get_legend_handles_labels()
+
+        if handles:
+            ax.legend(
+                loc="upper left",
+                facecolor="#182235",
+                edgecolor="#35445D",
+                labelcolor="white",
+                fontsize=8
+            )
+
+        # Space for P&L box and labels
+        ax.set_xlim(
+            x[0] - candle_width,
+            x[-1] + candle_width * 18
         )
 
-        fig.autofmt_xdate()
+        fig.autofmt_xdate(rotation=30)
+
         plt.tight_layout()
 
         os.makedirs(
@@ -637,10 +555,27 @@ def create_chart(frame, trade):
             exist_ok=True
         )
 
+        safe_symbol = re.sub(
+            r"[^A-Za-z0-9_-]",
+            "_",
+            str(symbol)
+        )
+
+        safe_tf = re.sub(
+            r"[^A-Za-z0-9_-]",
+            "_",
+            str(timeframe)
+        )
+
+        safe_direction = re.sub(
+            r"[^A-Za-z0-9_-]",
+            "_",
+            str(direction)
+        )
+
         filename = (
-            f"{symbol}_{timeframe}_{direction}_chart.png"
-            .replace("/", "_")
-            .replace(" ", "_")
+            f"{safe_symbol}_{safe_tf}_"
+            f"{safe_direction}_chart.png"
         )
 
         chart_path = os.path.join(
@@ -648,9 +583,8 @@ def create_chart(frame, trade):
             filename
         )
 
-        plt.savefig(
+        fig.savefig(
             chart_path,
-            dpi=130,
             facecolor=fig.get_facecolor(),
             bbox_inches="tight"
         )
