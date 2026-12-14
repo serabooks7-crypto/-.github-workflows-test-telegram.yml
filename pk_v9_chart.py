@@ -1,88 +1,168 @@
 
-"""
-PK BOT V9 - Signal Chart Generator
-"""
+def _draw_order_blocks(ax, data, x):
+    """
+    Visual-only Order Block Drawing Engine.
 
-import os
-import matplotlib
-matplotlib.use("Agg")
+    Classic Bullish OB:
+    Last bearish candle before bullish displacement.
 
-import matplotlib.pyplot as plt
-import matplotlib.dates as mdates
-from matplotlib.patches import Rectangle
-from datetime import datetime, timezone
+    Classic Bearish OB:
+    Last bullish candle before bearish displacement.
 
+    Shadow OB:
+    Wick-based portion of the same OB candle.
 
-def generate_signal_chart(candles, trade, output_dir="charts"):
+    IMPORTANT:
+    These drawings do not affect signal generation.
+    """
 
-    os.makedirs(output_dir, exist_ok=True)
+    count = len(data)
 
-    symbol = trade["symbol"]
-    timeframe = trade["timeframe"]
-    direction = trade["direction"]
+    if count < 3:
+        return
 
-    data = candles[-60:]
+    candle_width = (x[1] - x[0]) * 0.68
+    start = max(1, count - 90)
 
-    if len(data) < 2:
-        return None
+    for i in range(start, count - 1):
 
-    fig, ax = plt.subplots(figsize=(12, 7))
+        candle = data.iloc[i]
+        next_candle = data.iloc[i + 1]
 
-    for i, candle in enumerate(data):
+        open_price = float(candle["open"])
+        close_price = float(candle["close"])
+        high_price = float(candle["high"])
+        low_price = float(candle["low"])
 
-        o = float(candle["open"])
-        h = float(candle["high"])
-        l = float(candle["low"])
-        c = float(candle["close"])
+        next_open = float(next_candle["open"])
+        next_close = float(next_candle["close"])
 
-        color = "green" if c >= o else "red"
+        body = abs(close_price - open_price)
+        candle_range = high_price - low_price
 
-        ax.plot([i, i], [l, h], color=color, linewidth=1)
+        if candle_range <= 0:
+            continue
 
-        body_bottom = min(o, c)
-        body_height = max(abs(c - o), 0.000001)
+        next_body = abs(next_close - next_open)
 
-        rect = Rectangle(
-            (i - 0.3, body_bottom),
-            0.6,
-            body_height,
-            facecolor=color,
-            edgecolor=color
+        displacement = next_body >= body * 1.2
+
+        # =====================================
+        # BULLISH ORDER BLOCK
+        # =====================================
+
+        bullish_ob = (
+            close_price < open_price
+            and next_close > next_open
+            and next_close > high_price
+            and displacement
         )
 
-        ax.add_patch(rect)
+        if bullish_ob:
 
-    entry = float(trade["entry"])
-    sl = float(trade["stop_loss"])
-    tp = float(trade["take_profit"])
+            bottom = low_price
+            top = max(open_price, close_price)
 
-    ax.axhline(entry, color="blue", linestyle="--",
-               label=f"Entry: {entry}")
+            # Classic Bullish OB
+            ax.add_patch(Rectangle(
+                (x[i] - candle_width / 2, bottom),
+                candle_width,
+                max(top - bottom, candle_range * 0.03),
+                facecolor="#16a34a",
+                edgecolor="#22c55e",
+                alpha=0.20,
+                linewidth=1
+            ))
 
-    ax.axhline(sl, color="red", linestyle="--",
-               label=f"SL: {sl}")
+            ax.text(
+                x[i],
+                top,
+                "Bullish OB",
+                color="#22c55e",
+                fontsize=7,
+                ha="center",
+                va="bottom"
+            )
 
-    ax.axhline(tp, color="green", linestyle="--",
-               label=f"TP: {tp}")
+            # Bullish Shadow OB
+            shadow_top = low_price + candle_range * 0.25
 
-    ax.set_title(
-        f"PK BOT V9 | {symbol} | {timeframe} | {direction}"
-    )
+            ax.add_patch(Rectangle(
+                (x[i] - candle_width / 2, bottom),
+                candle_width,
+                max(shadow_top - bottom, candle_range * 0.03),
+                facecolor="#86efac",
+                edgecolor="#86efac",
+                alpha=0.35,
+                linewidth=0.7
+            ))
 
-    ax.set_xlabel("Candles")
-    ax.set_ylabel("Price")
-    ax.grid(alpha=0.2)
-    ax.legend()
-    fig.tight_layout()
+            ax.text(
+                x[i],
+                bottom,
+                "Shadow OB",
+                color="#86efac",
+                fontsize=6,
+                ha="center",
+                va="top"
+            )
 
-    filename = (
-        f"{symbol}_{timeframe}_{direction}_"
-        f"{trade.get('signal_id', 'signal')}.png"
-    )
+        # =====================================
+        # BEARISH ORDER BLOCK
+        # =====================================
 
-    filepath = os.path.join(output_dir, filename)
+        bearish_ob = (
+            close_price > open_price
+            and next_close < next_open
+            and next_close < low_price
+            and displacement
+        )
 
-    fig.savefig(filepath, dpi=130)
-    plt.close(fig)
+        if bearish_ob:
 
-    return filepath
+            bottom = min(open_price, close_price)
+            top = high_price
+
+            # Classic Bearish OB
+            ax.add_patch(Rectangle(
+                (x[i] - candle_width / 2, bottom),
+                candle_width,
+                max(top - bottom, candle_range * 0.03),
+                facecolor="#dc2626",
+                edgecolor="#ef4444",
+                alpha=0.20,
+                linewidth=1
+            ))
+
+            ax.text(
+                x[i],
+                bottom,
+                "Bearish OB",
+                color="#ef4444",
+                fontsize=7,
+                ha="center",
+                va="top"
+            )
+
+            # Bearish Shadow OB
+            shadow_bottom = high_price - candle_range * 0.25
+
+            ax.add_patch(Rectangle(
+                (x[i] - candle_width / 2, shadow_bottom),
+                candle_width,
+                max(top - shadow_bottom, candle_range * 0.03),
+                facecolor="#fca5a5",
+                edgecolor="#fca5a5",
+                alpha=0.35,
+                linewidth=0.7
+            ))
+
+            ax.text(
+                x[i],
+                top,
+                "Shadow OB",
+                color="#fca5a5",
+                fontsize=6,
+                ha="center",
+                va="bottom"
+            )
