@@ -74,6 +74,7 @@ def download_data(ticker, interval="15m", period="60d"):
         )
 
         if data is None or data.empty:
+            print("NO DATA:", ticker, interval)
             return None
 
         if isinstance(data.columns, pd.MultiIndex):
@@ -84,9 +85,20 @@ def download_data(ticker, interval="15m", period="60d"):
         required = ["open", "high", "low", "close"]
 
         if not all(c in data.columns for c in required):
+            print("MISSING COLUMNS:", ticker, data.columns)
             return None
 
-        return data[required].dropna()
+        result = data[required].dropna()
+
+        print(
+            "DATA OK:",
+            ticker,
+            interval,
+            "Candles:",
+            len(result)
+        )
+
+        return result
 
     except Exception as error:
         print("DOWNLOAD ERROR:", ticker, error)
@@ -97,6 +109,7 @@ def build_timeframes(ticker):
     base = download_data(ticker, "15m", "60d")
 
     if base is None or len(base) < 100:
+        print("INSUFFICIENT BASE DATA:", ticker)
         return {}
 
     frames = {"15m": base}
@@ -128,17 +141,9 @@ def build_timeframes(ticker):
 
 
 def find_latest_swing(frame, direction):
-    """
-    Find the latest confirmed swing before the signal candle.
-    Uses 3 candles on the left and 3 on the right.
-    """
-
-    if frame is None or len(frame) < (
-        SWING_LEFT + SWING_RIGHT + 3
-    ):
+    if frame is None:
         return None
 
-    # Exclude the signal candle from swing calculation.
     history = frame.iloc[:-1].tail(SWING_LOOKBACK)
 
     if len(history) < SWING_LEFT + SWING_RIGHT + 1:
@@ -213,7 +218,7 @@ def calculate_trade_levels(frame, direction):
             return None
 
         risk = entry - stop_loss
-        take_profit = entry + (risk * RISK_REWARD)
+        take_profit = entry + risk * RISK_REWARD
 
     elif direction == "SELL":
         stop_loss = swing
@@ -222,7 +227,7 @@ def calculate_trade_levels(frame, direction):
             return None
 
         risk = stop_loss - entry
-        take_profit = entry - (risk * RISK_REWARD)
+        take_profit = entry - risk * RISK_REWARD
 
     else:
         return None
@@ -241,12 +246,19 @@ def calculate_trade_levels(frame, direction):
 
 def scan_signal(frame, symbol, timeframe):
     if frame is None or len(frame) < 30:
+        print(
+            "INSUFFICIENT CANDLES:",
+            symbol,
+            timeframe,
+            len(frame) if frame is not None else 0
+        )
         return None
 
-    # Use closed candles only.
+    # Latest candle excluded.
     closed = frame.iloc[:-1].copy()
 
     if len(closed) < 30:
+        print("INSUFFICIENT CLOSED CANDLES:", symbol, timeframe)
         return None
 
     candles = [
@@ -259,16 +271,21 @@ def scan_signal(frame, symbol, timeframe):
         for row in closed.itertuples()
     ]
 
-    rvi = calculate_rvi(
-        candles,
-        length=8,
-        signal_length=4
-    )
+    try:
+        rvi = calculate_rvi(
+            candles,
+            length=8,
+            signal_length=4
+        )
+    except Exception as error:
+        print("RVI CALCULATION ERROR:", symbol, timeframe, error)
+        return None
 
     main = rvi["main"]
     signal = rvi["signal"]
 
     if len(main) < 2 or len(signal) < 2:
+        print("RVI INSUFFICIENT:", symbol, timeframe)
         return None
 
     previous_main = main[-2]
@@ -282,6 +299,7 @@ def scan_signal(frame, symbol, timeframe):
         previous_signal,
         current_signal
     ):
+        print("RVI VALUE MISSING:", symbol, timeframe)
         return None
 
     previous_main = float(previous_main)
@@ -289,20 +307,40 @@ def scan_signal(frame, symbol, timeframe):
     previous_signal = float(previous_signal)
     current_signal = float(current_signal)
 
+    buy_zone = BUY_LOW <= current_main <= BUY_HIGH
+    sell_zone = SELL_LOW <= current_main <= SELL_HIGH
+
+    buy_cross = (
+        previous_main <= previous_signal
+        and current_main > current_signal
+    )
+
+    sell_cross = (
+        previous_main >= previous_signal
+        and current_main < current_signal
+    )
+
+    buy_setup = buy_zone and buy_cross
+    sell_setup = sell_zone and sell_cross
+
+    print(
+        "DIAGNOSTIC:",
+        symbol,
+        timeframe,
+        "| Main:", round(current_main, 5),
+        "| Signal:", round(current_signal, 5),
+        "| BUY Zone:", buy_zone,
+        "| BUY Cross:", buy_cross,
+        "| SELL Zone:", sell_zone,
+        "| SELL Cross:", sell_cross
+    )
+
     direction = None
 
-    if (
-        BUY_LOW <= current_main <= BUY_HIGH
-        and previous_main <= previous_signal
-        and current_main > current_signal
-    ):
+    if buy_setup:
         direction = "BUY"
 
-    elif (
-        SELL_LOW <= current_main <= SELL_HIGH
-        and previous_main >= previous_signal
-        and current_main < current_signal
-    ):
+    elif sell_setup:
         direction = "SELL"
 
     if direction is None:
@@ -312,11 +350,23 @@ def scan_signal(frame, symbol, timeframe):
 
     if levels is None:
         print(
-            "SIGNAL REJECTED: No valid swing SL",
+            "SIGNAL REJECTED: INVALID SWING SL",
             symbol,
-            timeframe
+            timeframe,
+            direction
         )
         return None
+
+    print(
+        "VALID SETUP:",
+        symbol,
+        timeframe,
+        direction,
+        "| Entry:", levels["entry"],
+        "| SL:", levels["sl"],
+        "| TP:", levels["tp"],
+        "| RR: 1:3"
+    )
 
     return {
         "symbol": symbol,
@@ -331,6 +381,7 @@ def scan_signal(frame, symbol, timeframe):
 
 def main():
     print(BOT_NAME, "STARTED")
+    print("TIMEFRAMES:", TIMEFRAMES)
 
     state = load_state()
     seen = set(state["seen"])
@@ -339,19 +390,20 @@ def main():
     errors = 0
 
     for symbol, ticker in TICKERS.items():
-        print("Scanning:", symbol)
+        print("\n========== SCANNING:", symbol, "==========")
 
         try:
             frames = build_timeframes(ticker)
 
             if not frames:
-                print("NO DATA:", symbol)
+                print("NO TIMEFRAMES:", symbol)
                 continue
 
             for timeframe in TIMEFRAMES:
                 frame = frames.get(timeframe)
 
                 if frame is None:
+                    print("TIMEFRAME MISSING:", symbol, timeframe)
                     continue
 
                 result = scan_signal(
@@ -371,6 +423,7 @@ def main():
                 ])
 
                 if key in seen:
+                    print("DUPLICATE SKIPPED:", key)
                     continue
 
                 message = (
@@ -401,11 +454,14 @@ def main():
                         timeframe,
                         result["direction"]
                     )
+                else:
+                    print("TELEGRAM NOT CONFIRMED:", symbol, timeframe)
 
         except Exception as error:
             errors += 1
             print("ERROR:", symbol, str(error))
 
+    print("\n========== FINAL SUMMARY ==========")
     print("Signals sent:", total)
     print("Errors:", errors)
     print(BOT_NAME, "FINISHED")
