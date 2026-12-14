@@ -11,10 +11,12 @@ from pk_v9_config import TIMEFRAMES
 BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 
-BUY_LOW = -0.600
-BUY_HIGH = -0.400
-SELL_LOW = 0.400
-SELL_HIGH = 0.600
+# NEW RVI SIGNAL LINE ZONES
+BUY_LOW = -0.750
+BUY_HIGH = -0.350
+
+SELL_LOW = 0.350
+SELL_HIGH = 0.750
 
 SWING_LEFT = 3
 SWING_RIGHT = 3
@@ -307,9 +309,11 @@ def scan_signal(frame, symbol, timeframe):
     previous_signal = float(previous_signal)
     current_signal = float(current_signal)
 
-    buy_zone = BUY_LOW <= current_main <= BUY_HIGH
-    sell_zone = SELL_LOW <= current_main <= SELL_HIGH
+    # NEW: ZONE CHECK USES RVI SIGNAL LINE
+    buy_zone = BUY_LOW <= current_signal <= BUY_HIGH
+    sell_zone = SELL_LOW <= current_signal <= SELL_HIGH
 
+    # CROSSOVER REMAINS UNCHANGED
     buy_cross = (
         previous_main <= previous_signal
         and current_main > current_signal
@@ -382,6 +386,9 @@ def scan_signal(frame, symbol, timeframe):
 def main():
     print(BOT_NAME, "STARTED")
     print("TIMEFRAMES:", TIMEFRAMES)
+    print("RVI BUY ZONE:", BUY_LOW, "TO", BUY_HIGH)
+    print("RVI SELL ZONE:", SELL_LOW, "TO", SELL_HIGH)
+    print("RVI ZONE SOURCE: SIGNAL LINE")
 
     state = load_state()
     seen = set(state["seen"])
@@ -437,6 +444,7 @@ def main():
                     f"Risk:Reward: 1:3\n\n"
                     f"RVI Main: {result['rvi_main']:.4f}\n"
                     f"RVI Signal: {result['rvi_signal']:.4f}\n"
+                    f"RVI Zone: Signal Line\n"
                     f"SL Method: Confirmed Swing "
                     f"{'Low' if result['direction'] == 'BUY' else 'High'}\n"
                     f"Candle: {result['signal_time']}"
