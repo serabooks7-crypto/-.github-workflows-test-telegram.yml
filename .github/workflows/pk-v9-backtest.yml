@@ -1,5 +1,5 @@
 
-name: PK BOT V9 SIGNAL ONLY BACKTEST
+name: PK BOT V9 SMART BACKTEST
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
@@ -24,24 +24,22 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy yfinance requests
+          pip install pandas numpy yfinance
 
-      - name: Check Python Files
+      - name: Validate Python
         run: |
-          python -m py_compile \
-            pk_v9_config.py \
-            pk_v9_indicators.py \
-            pk_v9_telegram.py \
-            pk_v9_signal_only_main.py \
-            pk_v9_backtest.py
+          python -m py_compile pk_v9_backtest.py
 
-      - name: Run Backtest
-        run: python pk_v9_backtest.py
+      - name: Run Smart Backtest
+        run: |
+          python pk_v9_backtest.py
 
       - name: Upload Results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PK-V9-BACKTEST-RESULTS
-          path: pk_v9_backtest_results.csv
-          if-no-files-found: ignore
+          name: PK-V9-SMART-BACKTEST-RESULTS
+          path: |
+            pk_v9_backtest_trades.csv
+            pk_v9_backtest_summary.csv
+          if-no-files-found: warn
