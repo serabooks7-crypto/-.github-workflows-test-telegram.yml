@@ -8,19 +8,22 @@ from pk_v9_indicators import calculate_rvi
 from pk_v9_telegram import send_message
 from pk_v9_config import TIMEFRAMES
 
+
 BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 
-# NEW RVI SIGNAL LINE ZONES
+# RVI SIGNAL LINE ZONES
 BUY_LOW = -0.750
 BUY_HIGH = -0.350
-
 SELL_LOW = 0.350
 SELL_HIGH = 0.750
 
+# SWING SETTINGS
 SWING_LEFT = 3
 SWING_RIGHT = 3
 SWING_LOOKBACK = 100
+
+# RISK REWARD
 RISK_REWARD = 3.0
 
 TICKERS = {
@@ -37,12 +40,19 @@ TICKERS = {
 }
 
 
+# =====================================================
+# STATE MANAGEMENT
+# =====================================================
+
 def load_state():
+
     try:
         with open(STATE_FILE, "r") as file:
             state = json.load(file)
+
             if not isinstance(state, dict):
                 state = {}
+
     except (FileNotFoundError, json.JSONDecodeError):
         state = {}
 
@@ -56,6 +66,7 @@ def load_state():
 
 
 def save_state(state):
+
     temp_file = STATE_FILE + ".tmp"
 
     with open(temp_file, "w") as file:
@@ -64,8 +75,14 @@ def save_state(state):
     os.replace(temp_file, STATE_FILE)
 
 
+# =====================================================
+# DATA DOWNLOAD
+# =====================================================
+
 def download_data(ticker, interval="15m", period="60d"):
+
     try:
+
         data = yf.download(
             ticker,
             interval=interval,
@@ -82,11 +99,14 @@ def download_data(ticker, interval="15m", period="60d"):
         if isinstance(data.columns, pd.MultiIndex):
             data.columns = data.columns.get_level_values(0)
 
-        data.columns = [str(c).lower() for c in data.columns]
+        data.columns = [
+            str(column).lower()
+            for column in data.columns
+        ]
 
         required = ["open", "high", "low", "close"]
 
-        if not all(c in data.columns for c in required):
+        if not all(column in data.columns for column in required):
             print("MISSING COLUMNS:", ticker, data.columns)
             return None
 
@@ -103,11 +123,17 @@ def download_data(ticker, interval="15m", period="60d"):
         return result
 
     except Exception as error:
+
         print("DOWNLOAD ERROR:", ticker, error)
         return None
 
 
+# =====================================================
+# TIMEFRAME BUILDING
+# =====================================================
+
 def build_timeframes(ticker):
+
     base = download_data(ticker, "15m", "60d")
 
     if base is None or len(base) < 100:
@@ -142,19 +168,29 @@ def build_timeframes(ticker):
     return frames
 
 
-def find_latest_swing(frame, direction):
+# =====================================================
+# CONFIRMED SWING DETECTION
+# =====================================================
+
+def find_latest_swing(frame, direction, entry=None):
+
     if frame is None:
         return None
 
-    history = frame.iloc[:-1].tail(SWING_LOOKBACK)
-
-    if len(history) < SWING_LEFT + SWING_RIGHT + 1:
+    if len(frame) < SWING_LEFT + SWING_RIGHT + 1:
         return None
+
+    # Input contains closed candles.
+    # Do not remove another candle.
+
+    history = frame.tail(SWING_LOOKBACK)
 
     highs = history["high"].astype(float).tolist()
     lows = history["low"].astype(float).tolist()
 
-    start = len(history) - SWING_RIGHT - 1
+    total = len(history)
+
+    start = total - SWING_RIGHT - 1
 
     for i in range(start, SWING_LEFT - 1, -1):
 
@@ -164,56 +200,104 @@ def find_latest_swing(frame, direction):
         right_start = i + 1
         right_end = i + SWING_RIGHT + 1
 
+        left_highs = highs[left_start:left_end]
+        right_highs = highs[right_start:right_end]
+
+        left_lows = lows[left_start:left_end]
+        right_lows = lows[right_start:right_end]
+
         if direction == "BUY":
+
             pivot = lows[i]
 
-            left_values = lows[left_start:left_end]
-            right_values = lows[right_start:right_end]
+            is_swing_low = (
+                pivot <= min(left_lows)
+                and pivot <= min(right_lows)
+                and (
+                    pivot < min(left_lows)
+                    or pivot < min(right_lows)
+                )
+            )
 
-            if not left_values or not right_values:
+            if not is_swing_low:
                 continue
 
-            if (
-                pivot <= min(left_values)
-                and pivot <= min(right_values)
-                and (
-                    pivot < min(left_values)
-                    or pivot < min(right_values)
-                )
-            ):
-                return float(pivot)
+            if entry is not None and pivot >= entry:
+                continue
+
+            print(
+                "CONFIRMED SWING LOW:",
+                pivot
+            )
+
+            return float(pivot)
 
         elif direction == "SELL":
+
             pivot = highs[i]
 
-            left_values = highs[left_start:left_end]
-            right_values = highs[right_start:right_end]
+            is_swing_high = (
+                pivot >= max(left_highs)
+                and pivot >= max(right_highs)
+                and (
+                    pivot > max(left_highs)
+                    or pivot > max(right_highs)
+                )
+            )
 
-            if not left_values or not right_values:
+            if not is_swing_high:
                 continue
 
-            if (
-                pivot >= max(left_values)
-                and pivot >= max(right_values)
-                and (
-                    pivot > max(left_values)
-                    or pivot > max(right_values)
-                )
-            ):
-                return float(pivot)
+            if entry is not None and pivot <= entry:
+                continue
+
+            print(
+                "CONFIRMED SWING HIGH:",
+                pivot
+            )
+
+            return float(pivot)
+
+    print(
+        "NO VALID CONFIRMED SWING:",
+        direction,
+        "| Entry:",
+        entry
+    )
 
     return None
 
 
+# =====================================================
+# TRADE LEVEL CALCULATION
+# =====================================================
+
 def calculate_trade_levels(frame, direction):
+
+    if frame is None or len(frame) < 10:
+        return None
+
     entry = float(frame["close"].iloc[-1])
 
-    swing = find_latest_swing(frame, direction)
+    swing = find_latest_swing(
+        frame,
+        direction,
+        entry
+    )
 
     if swing is None:
+
+        print(
+            "SL REJECTED: NO VALID SWING",
+            direction,
+            "| Entry:",
+            entry
+        )
+
         return None
 
     if direction == "BUY":
+
         stop_loss = swing
 
         if stop_loss >= entry:
@@ -223,6 +307,7 @@ def calculate_trade_levels(frame, direction):
         take_profit = entry + risk * RISK_REWARD
 
     elif direction == "SELL":
+
         stop_loss = swing
 
         if stop_loss <= entry:
@@ -237,6 +322,15 @@ def calculate_trade_levels(frame, direction):
     if risk <= 0:
         return None
 
+    print(
+        "TRADE LEVELS CONFIRMED:",
+        direction,
+        "| Entry:", entry,
+        "| SL:", stop_loss,
+        "| TP:", take_profit,
+        "| RR: 1:3"
+    )
+
     return {
         "entry": entry,
         "sl": stop_loss,
@@ -246,21 +340,27 @@ def calculate_trade_levels(frame, direction):
     }
 
 
+# =====================================================
+# RVI SIGNAL SCANNER
+# =====================================================
+
 def scan_signal(frame, symbol, timeframe):
+
     if frame is None or len(frame) < 30:
+
         print(
             "INSUFFICIENT CANDLES:",
             symbol,
-            timeframe,
-            len(frame) if frame is not None else 0
+            timeframe
         )
+
         return None
 
-    # Latest candle excluded.
+    # Exclude latest unfinished candle.
+
     closed = frame.iloc[:-1].copy()
 
     if len(closed) < 30:
-        print("INSUFFICIENT CLOSED CANDLES:", symbol, timeframe)
         return None
 
     candles = [
@@ -274,46 +374,61 @@ def scan_signal(frame, symbol, timeframe):
     ]
 
     try:
+
         rvi = calculate_rvi(
             candles,
             length=8,
             signal_length=4
         )
+
     except Exception as error:
-        print("RVI CALCULATION ERROR:", symbol, timeframe, error)
+
+        print(
+            "RVI CALCULATION ERROR:",
+            symbol,
+            timeframe,
+            error
+        )
+
         return None
 
     main = rvi["main"]
     signal = rvi["signal"]
 
     if len(main) < 2 or len(signal) < 2:
-        print("RVI INSUFFICIENT:", symbol, timeframe)
         return None
 
     previous_main = main[-2]
     current_main = main[-1]
+
     previous_signal = signal[-2]
     current_signal = signal[-1]
 
-    if None in (
-        previous_main,
-        current_main,
-        previous_signal,
-        current_signal
+    if any(
+        value is None
+        for value in (
+            previous_main,
+            current_main,
+            previous_signal,
+            current_signal
+        )
     ):
-        print("RVI VALUE MISSING:", symbol, timeframe)
         return None
 
     previous_main = float(previous_main)
     current_main = float(current_main)
+
     previous_signal = float(previous_signal)
     current_signal = float(current_signal)
 
-    # NEW: ZONE CHECK USES RVI SIGNAL LINE
+    # ZONE CHECK: SIGNAL LINE
+
     buy_zone = BUY_LOW <= current_signal <= BUY_HIGH
+
     sell_zone = SELL_LOW <= current_signal <= SELL_HIGH
 
-    # CROSSOVER REMAINS UNCHANGED
+    # CROSSOVER: MAIN AND SIGNAL
+
     buy_cross = (
         previous_main <= previous_signal
         and current_main > current_signal
@@ -350,27 +465,21 @@ def scan_signal(frame, symbol, timeframe):
     if direction is None:
         return None
 
-    levels = calculate_trade_levels(closed, direction)
+    levels = calculate_trade_levels(
+        closed,
+        direction
+    )
 
     if levels is None:
+
         print(
             "SIGNAL REJECTED: INVALID SWING SL",
             symbol,
             timeframe,
             direction
         )
-        return None
 
-    print(
-        "VALID SETUP:",
-        symbol,
-        timeframe,
-        direction,
-        "| Entry:", levels["entry"],
-        "| SL:", levels["sl"],
-        "| TP:", levels["tp"],
-        "| RR: 1:3"
-    )
+        return None
 
     return {
         "symbol": symbol,
@@ -383,12 +492,22 @@ def scan_signal(frame, symbol, timeframe):
     }
 
 
+# =====================================================
+# MAIN BOT
+# =====================================================
+
 def main():
+
     print(BOT_NAME, "STARTED")
     print("TIMEFRAMES:", TIMEFRAMES)
+
     print("RVI BUY ZONE:", BUY_LOW, "TO", BUY_HIGH)
     print("RVI SELL ZONE:", SELL_LOW, "TO", SELL_HIGH)
+
     print("RVI ZONE SOURCE: SIGNAL LINE")
+    print("CROSSOVER SOURCE: MAIN / SIGNAL")
+    print("SWING: CONFIRMED 3 LEFT / 3 RIGHT")
+    print("RISK REWARD: 1:3")
 
     state = load_state()
     seen = set(state["seen"])
@@ -397,20 +516,21 @@ def main():
     errors = 0
 
     for symbol, ticker in TICKERS.items():
+
         print("\n========== SCANNING:", symbol, "==========")
 
         try:
+
             frames = build_timeframes(ticker)
 
             if not frames:
-                print("NO TIMEFRAMES:", symbol)
                 continue
 
             for timeframe in TIMEFRAMES:
+
                 frame = frames.get(timeframe)
 
                 if frame is None:
-                    print("TIMEFRAME MISSING:", symbol, timeframe)
                     continue
 
                 result = scan_signal(
@@ -430,6 +550,7 @@ def main():
                 ])
 
                 if key in seen:
+
                     print("DUPLICATE SKIPPED:", key)
                     continue
 
@@ -444,15 +565,17 @@ def main():
                     f"Risk:Reward: 1:3\n\n"
                     f"RVI Main: {result['rvi_main']:.4f}\n"
                     f"RVI Signal: {result['rvi_signal']:.4f}\n"
-                    f"RVI Zone: Signal Line\n"
+                    f"RVI Zone Source: Signal Line\n"
                     f"SL Method: Confirmed Swing "
                     f"{'Low' if result['direction'] == 'BUY' else 'High'}\n"
                     f"Candle: {result['signal_time']}"
                 )
 
                 if send_message(message):
+
                     seen.add(key)
                     state["seen"] = sorted(seen)[-2000:]
+
                     save_state(state)
                     total += 1
 
@@ -462,12 +585,24 @@ def main():
                         timeframe,
                         result["direction"]
                     )
+
                 else:
-                    print("TELEGRAM NOT CONFIRMED:", symbol, timeframe)
+
+                    print(
+                        "TELEGRAM NOT CONFIRMED:",
+                        symbol,
+                        timeframe
+                    )
 
         except Exception as error:
+
             errors += 1
-            print("ERROR:", symbol, str(error))
+
+            print(
+                "ERROR:",
+                symbol,
+                str(error)
+            )
 
     print("\n========== FINAL SUMMARY ==========")
     print("Signals sent:", total)
