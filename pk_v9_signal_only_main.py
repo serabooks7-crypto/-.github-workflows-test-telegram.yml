@@ -8,13 +8,18 @@ from pk_v9_indicators import calculate_rvi
 from pk_v9_telegram import send_message
 from pk_v9_config import TIMEFRAMES
 
-BOT_NAME = "PK BOT V9 SIGNAL ONLY"
+BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 
 BUY_LOW = -0.600
 BUY_HIGH = -0.400
 SELL_LOW = 0.400
 SELL_HIGH = 0.600
+
+SWING_LEFT = 3
+SWING_RIGHT = 3
+SWING_LOOKBACK = 100
+RISK_REWARD = 3.0
 
 TICKERS = {
     "XAUUSD": "GC=F",
@@ -122,6 +127,118 @@ def build_timeframes(ticker):
     return frames
 
 
+def find_latest_swing(frame, direction):
+    """
+    Find the latest confirmed swing before the signal candle.
+    Uses 3 candles on the left and 3 on the right.
+    """
+
+    if frame is None or len(frame) < (
+        SWING_LEFT + SWING_RIGHT + 3
+    ):
+        return None
+
+    # Exclude the signal candle from swing calculation.
+    history = frame.iloc[:-1].tail(SWING_LOOKBACK)
+
+    if len(history) < SWING_LEFT + SWING_RIGHT + 1:
+        return None
+
+    highs = history["high"].astype(float).tolist()
+    lows = history["low"].astype(float).tolist()
+
+    start = len(history) - SWING_RIGHT - 1
+
+    for i in range(start, SWING_LEFT - 1, -1):
+
+        left_start = i - SWING_LEFT
+        left_end = i
+
+        right_start = i + 1
+        right_end = i + SWING_RIGHT + 1
+
+        if direction == "BUY":
+            pivot = lows[i]
+
+            left_values = lows[left_start:left_end]
+            right_values = lows[right_start:right_end]
+
+            if not left_values or not right_values:
+                continue
+
+            if (
+                pivot <= min(left_values)
+                and pivot <= min(right_values)
+                and (
+                    pivot < min(left_values)
+                    or pivot < min(right_values)
+                )
+            ):
+                return float(pivot)
+
+        elif direction == "SELL":
+            pivot = highs[i]
+
+            left_values = highs[left_start:left_end]
+            right_values = highs[right_start:right_end]
+
+            if not left_values or not right_values:
+                continue
+
+            if (
+                pivot >= max(left_values)
+                and pivot >= max(right_values)
+                and (
+                    pivot > max(left_values)
+                    or pivot > max(right_values)
+                )
+            ):
+                return float(pivot)
+
+    return None
+
+
+def calculate_trade_levels(frame, direction):
+    entry = float(frame["close"].iloc[-1])
+
+    swing = find_latest_swing(frame, direction)
+
+    if swing is None:
+        return None
+
+    if direction == "BUY":
+        stop_loss = swing
+
+        if stop_loss >= entry:
+            return None
+
+        risk = entry - stop_loss
+        take_profit = entry + (risk * RISK_REWARD)
+
+    elif direction == "SELL":
+        stop_loss = swing
+
+        if stop_loss <= entry:
+            return None
+
+        risk = stop_loss - entry
+        take_profit = entry - (risk * RISK_REWARD)
+
+    else:
+        return None
+
+    if risk <= 0:
+        return None
+
+    return {
+        "entry": entry,
+        "sl": stop_loss,
+        "tp": take_profit,
+        "risk": risk,
+        "rr": "1:3"
+    }
+
+
 def scan_signal(frame, symbol, timeframe):
     if frame is None or len(frame) < 30:
         return None
@@ -142,7 +259,11 @@ def scan_signal(frame, symbol, timeframe):
         for row in closed.itertuples()
     ]
 
-    rvi = calculate_rvi(candles, length=8, signal_length=4)
+    rvi = calculate_rvi(
+        candles,
+        length=8,
+        signal_length=4
+    )
 
     main = rvi["main"]
     signal = rvi["signal"]
@@ -187,6 +308,16 @@ def scan_signal(frame, symbol, timeframe):
     if direction is None:
         return None
 
+    levels = calculate_trade_levels(closed, direction)
+
+    if levels is None:
+        print(
+            "SIGNAL REJECTED: No valid swing SL",
+            symbol,
+            timeframe
+        )
+        return None
+
     return {
         "symbol": symbol,
         "timeframe": timeframe,
@@ -194,6 +325,7 @@ def scan_signal(frame, symbol, timeframe):
         "rvi_main": current_main,
         "rvi_signal": current_signal,
         "signal_time": str(closed.index[-1]),
+        **levels
     }
 
 
@@ -204,6 +336,7 @@ def main():
     seen = set(state["seen"])
 
     total = 0
+    errors = 0
 
     for symbol, ticker in TICKERS.items():
         print("Scanning:", symbol)
@@ -211,13 +344,21 @@ def main():
         try:
             frames = build_timeframes(ticker)
 
+            if not frames:
+                print("NO DATA:", symbol)
+                continue
+
             for timeframe in TIMEFRAMES:
                 frame = frames.get(timeframe)
 
                 if frame is None:
                     continue
 
-                result = scan_signal(frame, symbol, timeframe)
+                result = scan_signal(
+                    frame,
+                    symbol,
+                    timeframe
+                )
 
                 if result is None:
                     continue
@@ -236,9 +377,15 @@ def main():
                     f"PK BOT V9\n\n"
                     f"Market: {result['symbol']}\n"
                     f"Timeframe: {result['timeframe']}\n"
-                    f"Signal: {result['direction']}\n"
+                    f"Signal: {result['direction']}\n\n"
+                    f"Entry: {result['entry']:.5f}\n"
+                    f"Stop Loss: {result['sl']:.5f}\n"
+                    f"Take Profit: {result['tp']:.5f}\n"
+                    f"Risk:Reward: 1:3\n\n"
                     f"RVI Main: {result['rvi_main']:.4f}\n"
                     f"RVI Signal: {result['rvi_signal']:.4f}\n"
+                    f"SL Method: Confirmed Swing "
+                    f"{'Low' if result['direction'] == 'BUY' else 'High'}\n"
                     f"Candle: {result['signal_time']}"
                 )
 
@@ -248,10 +395,19 @@ def main():
                     save_state(state)
                     total += 1
 
+                    print(
+                        "TELEGRAM SENT:",
+                        symbol,
+                        timeframe,
+                        result["direction"]
+                    )
+
         except Exception as error:
+            errors += 1
             print("ERROR:", symbol, str(error))
 
     print("Signals sent:", total)
+    print("Errors:", errors)
     print(BOT_NAME, "FINISHED")
 
 
