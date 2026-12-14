@@ -1,320 +1,53 @@
-
-import json
-import os
-import pandas as pd
-import yfinance as yf
-
-from pk_v9_indicators import calculate_rvi
-from pk_v9_telegram import send_message
-from pk_v9_config import TIMEFRAMES
-
-BOT_NAME = "PK BOT V9 SIGNAL ONLY"
-STATE_FILE = "pk_v9_state.json"
-
-RVI_LENGTH = 8
-SIGNAL_LENGTH = 4
-
-BUY_LOW = -0.600
-BUY_HIGH = -0.400
-SELL_LOW = 0.400
-SELL_HIGH = 0.600
-
-TICKERS = {
-    "XAUUSD": "GC=F",
-    "XAGUSD": "SI=F",
-    "USTEC": "NQ=F",
-    "DXY": "DX-Y.NYB",
-    "USOIL": "CL=F",
-    "US10": "^TNX",
-    "BTCUSD": "BTC-USD",
-    "ETHUSD": "ETH-USD",
-    "EURUSD": "EURUSD=X",
-    "SP500": "^GSPC",
-}
-
-
-def load_state():
-    try:
-        with open(STATE_FILE, "r") as f:
-            state = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        state = {}
-
-    if not isinstance(state, dict):
-        state = {}
-
-    if not isinstance(state.get("seen"), list):
-        state["seen"] = []
-
-    return state
-
-
-def save_state(state):
-    temp = STATE_FILE + ".tmp"
-
-    with open(temp, "w") as f:
-        json.dump(state, f, indent=2)
-
-    os.replace(temp, STATE_FILE)
-
-
-def download_data(ticker, interval="15m", period="60d"):
-    try:
-        data = yf.download(
-            ticker,
-            interval=interval,
-            period=period,
-            auto_adjust=False,
-            progress=False,
-            threads=False
-        )
-
-        if data is None or data.empty:
-            print("NO DATA:", ticker, interval)
-            return None
-
-        if isinstance(data.columns, pd.MultiIndex):
-            data.columns = data.columns.get_level_values(0)
-
-        data.columns = [
-            str(c).lower() for c in data.columns
-        ]
-
-        required = ["open", "high", "low", "close"]
-
-        if not all(c in data.columns for c in required):
-            print("INVALID COLUMNS:", ticker)
-            return None
-
-        data = data[required].dropna()
-
-        print(
-            "DATA OK:",
-            ticker,
-            interval,
-            "Candles:",
-            len(data)
-        )
-
-        return data
-
-    except Exception as error:
-        print("DOWNLOAD ERROR:", ticker, str(error))
-        return None
-
-
-def build_timeframes(ticker):
-    base = download_data(ticker, "15m", "60d")
-
-    if base is None or len(base) < 100:
-        print("INSUFFICIENT BASE DATA:", ticker)
-        return {}
-
-    frames = {"15m": base}
-
-    rules = {
-        "30m": "30min",
-        "1h": "1h",
-        "2h": "2h",
-        "4h": "4h",
-    }
-
-    for tf, rule in rules.items():
-        frames[tf] = base.resample(
-            rule,
-            label="right",
-            closed="right"
-        ).agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last"
-        }).dropna()
-
-    daily = download_data(ticker, "1d", "2y")
-
-    if daily is not None:
-        frames["1d"] = daily
-
-    return frames
-
-
-def evaluate_signal(frame, symbol, timeframe):
-    if frame is None or len(frame) < 30:
-        return None
-
-    # Last candle is excluded as it may still be forming.
-    closed = frame.iloc[:-1].copy()
-
-    if len(closed) < 30:
-        return None
-
-    candles = []
-
-    for row in closed.itertuples():
-        candles.append({
-            "open": float(row.open),
-            "high": float(row.high),
-            "low": float(row.low),
-            "close": float(row.close)
-        })
-
-    rvi = calculate_rvi(
-        candles,
-        length=RVI_LENGTH,
-        signal_length=SIGNAL_LENGTH
-    )
-
-    main = rvi["main"]
-    signal = rvi["signal"]
-
-    if len(main) < 2 or len(signal) < 2:
-        print("RVI INSUFFICIENT:", symbol, timeframe)
-        return None
-
-    pm, cm = main[-2], main[-1]
-    ps, cs = signal[-2], signal[-1]
-
-    if None in (pm, cm, ps, cs):
-        print("RVI NOT READY:", symbol, timeframe)
-        return None
-
-    pm = float(pm)
-    cm = float(cm)
-    ps = float(ps)
-    cs = float(cs)
-
-    buy_zone = BUY_LOW <= cm <= BUY_HIGH
-    sell_zone = SELL_LOW <= cm <= SELL_HIGH
-
-    buy_cross = pm <= ps and cm > cs
-    sell_cross = pm >= ps and cm < cs
-
-    print(
-        "DIAGNOSTIC:",
-        symbol,
-        timeframe,
-        "| Main:", round(cm, 5),
-        "| Signal:", round(cs, 5),
-        "| BUY Zone:", buy_zone,
-        "| SELL Zone:", sell_zone,
-        "| BUY Cross:", buy_cross,
-        "| SELL Cross:", sell_cross
-    )
-
-    direction = None
-
-    if buy_zone and buy_cross:
-        direction = "BUY"
-
-    elif sell_zone and sell_cross:
-        direction = "SELL"
-
-    if direction is None:
-        return None
-
-    return {
-        "symbol": symbol,
-        "timeframe": timeframe,
-        "direction": direction,
-        "rvi_main": cm,
-        "rvi_signal": cs,
-        "signal_time": str(closed.index[-1])
-    }
-
-
-def main():
-    print("=" * 45)
-    print(BOT_NAME, "STARTED")
-    print("=" * 45)
-
-    state = load_state()
-    seen = set(state["seen"])
-
-    total = 0
-    errors = 0
-
-    for symbol, ticker in TICKERS.items():
-        print("\nSCANNING MARKET:", symbol)
-
-        try:
-            frames = build_timeframes(ticker)
-
-            if not frames:
-                print("NO TIMEFRAME DATA:", symbol)
-                continue
-
-            for timeframe in TIMEFRAMES:
-                frame = frames.get(timeframe)
-
-                if frame is None:
-                    print("TIMEFRAME MISSING:", symbol, timeframe)
-                    continue
-
-                try:
-                    result = evaluate_signal(
-                        frame,
-                        symbol,
-                        timeframe
-                    )
-
-                    if result is None:
-                        continue
-
-                    key = "|".join([
-                        result["symbol"],
-                        result["timeframe"],
-                        result["direction"],
-                        result["signal_time"]
-                    ])
-
-                    if key in seen:
-                        print("DUPLICATE BLOCKED:", key)
-                        continue
-
-                    message = (
-                        "PK BOT V9 SIGNAL\n\n"
-                        f"Market: {result['symbol']}\n"
-                        f"Timeframe: {result['timeframe']}\n"
-                        f"Signal: {result['direction']}\n"
-                        f"RVI Main: {result['rvi_main']:.5f}\n"
-                        f"RVI Signal: {result['rvi_signal']:.5f}\n"
-                        f"Candle: {result['signal_time']}"
-                    )
-
-                    print("SENDING TELEGRAM:", key)
-
-                    if send_message(message):
-                        seen.add(key)
-
-                        state["seen"] = sorted(seen)[-2000:]
-                        save_state(state)
-
-                        total += 1
-                        print("TELEGRAM SENT:", key)
-                    else:
-                        print("TELEGRAM NOT CONFIRMED:", key)
-
-                except Exception as error:
-                    errors += 1
-                    print(
-                        "TIMEFRAME ERROR:",
-                        symbol,
-                        timeframe,
-                        str(error)
-                    )
-
-        except Exception as error:
-            errors += 1
-            print("MARKET ERROR:", symbol, str(error))
-
-    print("\n========== FINAL SUMMARY ==========")
-    print("Markets:", len(TICKERS))
-    print("Timeframes:", len(TIMEFRAMES))
-    print("Signals sent:", total)
-    print("Errors:", errors)
-    print(BOT_NAME, "FINISHED")
-
-
-if __name__ == "__main__":
-    main()
+name: PK BOT V9 LIVE
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pk-bot-v9
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install pandas numpy yfinance requests
+
+      - name: Compile Python files
+        run: |
+          python -m py_compile pk_v9_config.py
+          python -m py_compile pk_v9_indicators.py
+          python -m py_compile pk_v9_telegram.py
+          python -m py_compile pk_v9_signal_only_main.py
+
+      - name: Run PK BOT V9
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python pk_v9_signal_only_main.py
+
+      - name: Save signal state
+        run: |
+          if [ -f pk_v9_state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pk_v9_state.json
+            git diff --cached --quiet || git commit -m "Update PK V9 signal state"
+            git push
+          fi
