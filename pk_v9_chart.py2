@@ -1,0 +1,542 @@
+
+import os
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from matplotlib.patches import Rectangle
+
+from pk_v9_config import TIMEFRAMES
+
+CHART_DIR = "pk_v9_charts"
+CHART_CANDLES = 160
+
+SWING_LEFT = 3
+SWING_RIGHT = 3
+
+
+def _prepare_frame(frame):
+    data = frame.copy()
+
+    if not isinstance(data.index, pd.DatetimeIndex):
+        data.index = pd.to_datetime(data.index)
+
+    if data.index.tz is None:
+        data.index = data.index.tz_localize("UTC")
+
+    data.index = data.index.tz_convert("Asia/Dhaka")
+
+    for col in ["open", "high", "low", "close"]:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
+
+    return data.dropna(subset=["open", "high", "low", "close"])
+
+
+def _atr(data, period=14):
+    previous = data["close"].shift(1)
+
+    tr = pd.concat([
+        data["high"] - data["low"],
+        (data["high"] - previous).abs(),
+        (data["low"] - previous).abs()
+    ], axis=1).max(axis=1)
+
+    return tr.rolling(period, min_periods=1).mean()
+
+
+def _pivots(data):
+    highs = data["high"].to_numpy(dtype=float)
+    lows = data["low"].to_numpy(dtype=float)
+
+    swing_highs = []
+    swing_lows = []
+
+    for i in range(SWING_LEFT, len(data) - SWING_RIGHT):
+        left_h = highs[i-SWING_LEFT:i]
+        right_h = highs[i+1:i+SWING_RIGHT+1]
+
+        left_l = lows[i-SWING_LEFT:i]
+        right_l = lows[i+1:i+SWING_RIGHT+1]
+
+        if (
+            highs[i] >= max(left_h)
+            and highs[i] >= max(right_h)
+            and (
+                highs[i] > max(left_h)
+                or highs[i] > max(right_h)
+            )
+        ):
+            swing_highs.append((i, highs[i]))
+
+        if (
+            lows[i] <= min(left_l)
+            and lows[i] <= min(right_l)
+            and (
+                lows[i] < min(left_l)
+                or lows[i] < min(right_l)
+            )
+        ):
+            swing_lows.append((i, lows[i]))
+
+    return swing_highs, swing_lows
+
+
+def _draw_order_blocks(ax, data, x):
+    """
+    Visual-only heuristic:
+    Classic OB = last opposite candle before displacement.
+    Shadow OB = wick-based portion of the same candidate candle.
+    """
+
+    count = len(data)
+
+    start = max(1, count - 90)
+
+    for i in range(start, count - 1):
+        candle = data.iloc[i]
+        next_candle = data.iloc[i + 1]
+
+        body = abs(candle["close"] - candle["open"])
+        candle_range = candle["high"] - candle["low"]
+
+        if candle_range <= 0:
+            continue
+
+        next_body = abs(next_candle["close"] - next_candle["open"])
+        displacement = next_body >= body * 1.2
+
+        bullish_ob = (
+            candle["close"] < candle["open"]
+            and next_candle["close"] > next_candle["open"]
+            and next_candle["close"] > candle["high"]
+            and displacement
+        )
+
+        bearish_ob = (
+            candle["close"] > candle["open"]
+            and next_candle["close"] < next_candle["open"]
+            and next_candle["close"] < candle["low"]
+            and displacement
+        )
+
+        if bullish_ob:
+            bottom = candle["low"]
+            top = max(candle["open"], candle["close"])
+
+            ax.add_patch(Rectangle(
+                (x[i] - 0.45, bottom),
+                0.9,
+                top - bottom,
+                facecolor="#16a34a",
+                edgecolor="#22c55e",
+                alpha=0.18,
+                linewidth=1.0
+            ))
+
+            ax.text(
+                x[i], top,
+                "Bullish OB",
+                color="#22c55e",
+                fontsize=7,
+                ha="center",
+                va="bottom"
+            )
+
+            shadow_top = candle["low"] + candle_range * 0.25
+
+            ax.add_patch(Rectangle(
+                (x[i] - 0.35, bottom),
+                0.7,
+                max(shadow_top - bottom, candle_range * 0.03),
+                facecolor="#86efac",
+                edgecolor="#86efac",
+                alpha=0.30,
+                linewidth=0.7
+            ))
+
+            ax.text(
+                x[i], bottom,
+                "Shadow OB",
+                color="#86efac",
+                fontsize=6,
+                ha="center",
+                va="top"
+            )
+
+        elif bearish_ob:
+            bottom = min(candle["open"], candle["close"])
+            top = candle["high"]
+
+            ax.add_patch(Rectangle(
+                (x[i] - 0.45, bottom),
+                0.9,
+                top - bottom,
+                facecolor="#dc2626",
+                edgecolor="#ef4444",
+                alpha=0.18,
+                linewidth=1.0
+            ))
+
+            ax.text(
+                x[i], bottom,
+                "Bearish OB",
+                color="#ef4444",
+                fontsize=7,
+                ha="center",
+                va="top"
+            )
+
+            shadow_bottom = candle["high"] - candle_range * 0.25
+
+            ax.add_patch(Rectangle(
+                (x[i] - 0.35, shadow_bottom),
+                0.7,
+                max(top - shadow_bottom, candle_range * 0.03),
+                facecolor="#fca5a5",
+                edgecolor="#fca5a5",
+                alpha=0.30,
+                linewidth=0.7
+            ))
+
+            ax.text(
+                x[i], top,
+                "Shadow OB",
+                color="#fca5a5",
+                fontsize=6,
+                ha="center",
+                va="bottom"
+            )
+
+
+def _draw_eqh_eql(ax, data, x, swing_highs, swing_lows):
+    atr = _atr(data)
+    current_atr = float(atr.iloc[-1])
+
+    if not np.isfinite(current_atr) or current_atr <= 0:
+        return
+
+    tolerance = current_atr * 0.10
+
+    for pivots, label, color in [
+        (swing_highs, "EQH", "#f59e0b"),
+        (swing_lows, "EQL", "#38bdf8")
+    ]:
+        used = set()
+
+        for i in range(len(pivots)):
+            if i in used:
+                continue
+
+            idx1, price1 = pivots[i]
+            matches = [(idx1, price1)]
+
+            for j in range(i + 1, len(pivots)):
+                idx2, price2 = pivots[j]
+
+                if abs(price2 - price1) <= tolerance:
+                    matches.append((idx2, price2))
+                    used.add(j)
+
+            if len(matches) < 2:
+                continue
+
+            level = float(np.mean([item[1] for item in matches]))
+            first_x = min(item[0] for item in matches)
+
+            ax.hlines(
+                level,
+                x[first_x],
+                x[-1],
+                colors=color,
+                linestyles="dashed",
+                linewidth=1.0,
+                alpha=0.9
+            )
+
+            ax.text(
+                x[-1], level,
+                f" {label}",
+                color=color,
+                fontsize=8,
+                va="center"
+            )
+
+
+def _draw_liquidity_sweeps(ax, data, x, swing_highs, swing_lows):
+    highs = data["high"].to_numpy(dtype=float)
+    lows = data["low"].to_numpy(dtype=float)
+    closes = data["close"].to_numpy(dtype=float)
+
+    high_levels = [p[1] for p in swing_highs]
+    low_levels = [p[1] for p in swing_lows]
+
+    start = max(1, len(data) - 60)
+
+    for i in range(start, len(data)):
+        prior_highs = [
+            level for level in high_levels
+            if level > highs[i] * 0.999
+        ]
+
+        prior_lows = [
+            level for level in low_levels
+            if level < lows[i] * 1.001
+        ]
+
+        if prior_highs:
+            level = min(prior_highs)
+
+            if highs[i] > level and closes[i] < level:
+                ax.annotate(
+                    "BSL Sweep",
+                    xy=(x[i], highs[i]),
+                    xytext=(x[i], highs[i] + (highs[i] - lows[i]) * 0.5),
+                    color="#f97316",
+                    fontsize=7,
+                    ha="center",
+                    arrowprops=dict(
+                        arrowstyle="->",
+                        color="#f97316",
+                        lw=1
+                    )
+                )
+
+        if prior_lows:
+            level = max(prior_lows)
+
+            if lows[i] < level and closes[i] > level:
+                ax.annotate(
+                    "SSL Sweep",
+                    xy=(x[i], lows[i]),
+                    xytext=(x[i], lows[i] - (highs[i] - lows[i]) * 0.5),
+                    color="#a78bfa",
+                    fontsize=7,
+                    ha="center",
+                    arrowprops=dict(
+                        arrowstyle="->",
+                        color="#a78bfa",
+                        lw=1
+                    )
+                )
+
+
+def _draw_trendlines(ax, x, swing_highs, swing_lows):
+    if len(swing_lows) >= 2:
+        first, second = swing_lows[-2:]
+
+        if second[1] > first[1] and second[0] > first[0]:
+            ax.plot(
+                [x[first[0]], x[-1]],
+                [
+                    first[1],
+                    first[1] + (
+                        (second[1] - first[1])
+                        / (second[0] - first[0])
+                    ) * (len(x) - 1 - first[0])
+                ],
+                color="#22c55e",
+                linestyle="-.",
+                linewidth=1.2,
+                alpha=0.9
+            )
+
+            ax.text(
+                x[second[0]], second[1],
+                "Uptrend",
+                color="#22c55e",
+                fontsize=7
+            )
+
+    if len(swing_highs) >= 2:
+        first, second = swing_highs[-2:]
+
+        if second[1] < first[1] and second[0] > first[0]:
+            projected = first[1] + (
+                (second[1] - first[1])
+                / (second[0] - first[0])
+            ) * (len(x) - 1 - first[0])
+
+            ax.plot(
+                [x[first[0]], x[-1]],
+                [first[1], projected],
+                color="#ef4444",
+                linestyle="-.",
+                linewidth=1.2,
+                alpha=0.9
+            )
+
+            ax.text(
+                x[second[0]], second[1],
+                "Downtrend",
+                color="#ef4444",
+                fontsize=7
+            )
+
+
+def create_chart(frame, trade):
+    """
+    Creates a TradingView-style chart.
+    All structure drawings are visual-only.
+    """
+
+    try:
+        data = _prepare_frame(frame).tail(CHART_CANDLES)
+
+        if len(data) < 20:
+            raise ValueError("Not enough candles for chart")
+
+        os.makedirs(CHART_DIR, exist_ok=True)
+
+        symbol = trade["symbol"]
+        timeframe = trade["timeframe"]
+        direction = trade["direction"]
+
+        x = mdates.date2num(data.index.to_pydatetime())
+
+        fig, ax = plt.subplots(figsize=(16, 9), dpi=130)
+
+        fig.patch.set_facecolor("#0b1220")
+        ax.set_facecolor("#0b1220")
+
+        width = (x[1] - x[0]) * 0.68 if len(x) > 1 else 0.01
+
+        for i, row in enumerate(data.itertuples()):
+            bullish = row.close >= row.open
+            color = "#22c55e" if bullish else "#ef4444"
+
+            ax.vlines(
+                x[i],
+                row.low,
+                row.high,
+                color=color,
+                linewidth=1.0,
+                zorder=2
+            )
+
+            body_bottom = min(row.open, row.close)
+            body_height = abs(row.close - row.open)
+
+            if body_height == 0:
+                body_height = max(
+                    (row.high - row.low) * 0.003,
+                    1e-8
+                )
+
+            ax.add_patch(Rectangle(
+                (x[i] - width / 2, body_bottom),
+                width,
+                body_height,
+                facecolor=color,
+                edgecolor=color,
+                linewidth=0.7,
+                zorder=3
+            ))
+
+        swing_highs, swing_lows = _pivots(data)
+
+        _draw_order_blocks(ax, data, x)
+        _draw_eqh_eql(ax, data, x, swing_highs, swing_lows)
+        _draw_liquidity_sweeps(
+            ax, data, x, swing_highs, swing_lows
+        )
+        _draw_trendlines(ax, x, swing_highs, swing_lows)
+
+        # Trade levels
+        entry = float(trade["entry"])
+        sl = float(trade["sl"])
+        tp = float(trade["tp"])
+
+        ax.axhline(
+            entry,
+            color="#facc15",
+            linewidth=1.5,
+            linestyle="-",
+            label=f"ENTRY {entry:.5f}"
+        )
+
+        ax.axhline(
+            sl,
+            color="#ef4444",
+            linewidth=1.5,
+            linestyle="--",
+            label=f"SL {sl:.5f}"
+        )
+
+        ax.axhline(
+            tp,
+            color="#22c55e",
+            linewidth=1.5,
+            linestyle="--",
+            label=f"TP {tp:.5f}"
+        )
+
+        ax.set_title(
+            f"PK BOT V9 | {symbol} | {timeframe} | {direction}",
+            color="white",
+            fontsize=15,
+            pad=15
+        )
+
+        ax.text(
+            0.01,
+            0.97,
+            "TIMEZONE: BANGLADESH STANDARD TIME (UTC+6)",
+            transform=ax.transAxes,
+            color="#cbd5e1",
+            fontsize=8,
+            va="top"
+        )
+
+        ax.xaxis_date()
+        ax.xaxis.set_major_formatter(
+            mdates.DateFormatter("%d %b\n%H:%M", tz=data.index.tz)
+        )
+
+        ax.tick_params(axis="x", colors="#cbd5e1", labelsize=8)
+        ax.tick_params(axis="y", colors="#cbd5e1", labelsize=8)
+
+        ax.grid(
+            True,
+            color="#334155",
+            alpha=0.35,
+            linestyle=":"
+        )
+
+        for spine in ax.spines.values():
+            spine.set_color("#475569")
+
+        ax.legend(
+            loc="upper left",
+            facecolor="#111827",
+            edgecolor="#475569",
+            labelcolor="white",
+            fontsize=8
+        )
+
+        ax.set_xlim(x[0] - width, x[-1] + width * 3)
+
+        fig.autofmt_xdate()
+        fig.tight_layout()
+
+        safe_name = (
+            f"{symbol}_{timeframe}_{direction}_"
+            f"{pd.Timestamp(data.index[-1]).strftime('%Y%m%d_%H%M')}.png"
+        )
+
+        path = os.path.join(CHART_DIR, safe_name)
+
+        fig.savefig(
+            path,
+            facecolor=fig.get_facecolor(),
+            bbox_inches="tight"
+        )
+
+        plt.close(fig)
+
+        return path
+
+    except Exception as error:
+        print("CHART ERROR:", str(error))
+        return None
