@@ -24,7 +24,7 @@
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T19:21:38.310402+06:00",
-      "last_monitor_candle": "2026-12-15T14:00:00+00:00"
+      "last_monitor_candle": "2026-12-15T18:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -82,7 +82,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-15T17:00:00+00:00"
+      "last_monitor_candle": "2026-12-15T19:30:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -107,7 +107,8 @@
       "signal_key": "NZDUSD|4h|2026-12-15T12:00:00+00:00|BUY",
       "telegram_message_id": 185,
       "telegram_delivery_error": null,
-      "last_delivery_update": "2026-12-15T23:47:04.042453+06:00"
+      "last_delivery_update": "2026-12-15T23:47:04.042453+06:00",
+      "last_monitor_candle": "2026-12-15T16:00:00+00:00"
     }
   ],
   "seen": [
@@ -194,7 +195,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 140,
+  "scan_count": 160,
   "data_failures": 0,
   "telegram_failures": 0
 }
