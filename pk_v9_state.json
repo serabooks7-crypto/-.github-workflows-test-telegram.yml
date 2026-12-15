@@ -24,7 +24,7 @@
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T19:21:38.310402+06:00",
-      "last_monitor_candle": "2026-12-15T10:00:00+00:00"
+      "last_monitor_candle": "2026-12-15T12:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -34,7 +34,7 @@
       "rvi_main": -0.35279247266370356,
       "rvi_signal": -0.4336816241496217,
       "signal_time": "2026-12-15T13:00:00+00:00",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "DFD72E2D83417BA2",
       "entry": 0.64470375,
       "sl": 0.64412236,
@@ -45,12 +45,43 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T19:31:13.444123+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY",
       "telegram_message_id": 182,
       "telegram_delivery_error": null,
-      "last_delivery_update": "2026-12-15T19:31:18.563325+06:00",
-      "last_monitor_candle": "2026-12-15T13:00:00+00:00"
+      "last_delivery_update": "2026-12-15T20:27:41.301811+06:00",
+      "last_monitor_candle": "2026-12-15T13:30:00+00:00",
+      "exit_time": "2026-12-15T20:27:33.750369+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "runtime": "0d 0h 56m 20s",
+      "result_message_id": 184,
+      "result_delivery_error": null
+    },
+    {
+      "symbol": "BTCUSD",
+      "timeframe": "30m",
+      "direction": "SELL",
+      "entry_reference": 45763.41015625,
+      "rvi_main": 0.4871551645724236,
+      "rvi_signal": 0.5048959125990563,
+      "signal_time": "2026-12-15T13:30:00+00:00",
+      "status": "ACTIVE",
+      "trade_id": "3B7A1818853E826B",
+      "entry": 45763.41015625,
+      "sl": 46819.7890625,
+      "tp": 42594.2734375,
+      "stop_loss": 46819.7890625,
+      "take_profit": 42594.2734375,
+      "risk_distance": 1056.37890625,
+      "risk_reward": 3.0,
+      "entry_time": "2026-12-15T20:27:27.426864+06:00",
+      "telegram_delivery_status": "SENT",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL",
+      "telegram_message_id": 183,
+      "telegram_delivery_error": null,
+      "last_delivery_update": "2026-12-15T20:27:40.560438+06:00"
     }
   ],
   "seen": [
@@ -59,7 +90,8 @@
     "XAGUSD|30m|BUY|2026-12-15 01:00:00 +06",
     "XAUUSD|30m|BUY|2026-12-15 01:00:00 +06",
     "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
-    "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY"
+    "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY",
+    "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL"
   ],
   "outbox": [
     {
@@ -89,11 +121,39 @@
       "sent_at": "2026-12-15T19:31:18.562639+06:00",
       "next_retry_at": null,
       "last_error": null
+    },
+    {
+      "event_id": "92679483b84350c1e2cf",
+      "trade_id": "3B7A1818853E826B",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>3B7A1818853E826B</code>\nMarket: BTCUSD\nDirection: SELL\nTimeframe: 30m\n\nEntry: <code>45763.41015625</code>\nSL: <code>46819.7890625</code>\nTP: <code>42594.2734375</code>\nRisk Reward: 1:3\n\nRVI Main: 0.4872\nRVI Signal: 0.5049\nSignal Time: 2026-12-15T13:30:00+00:00\nBangladesh Time: 2026-12-15 20:27:28\n\nSL: Confirmed Swing (3L + 3R)\nChart: Heiken Ashi / Visual Drawings",
+      "chart_path": "pk_v9_charts/BTCUSD_30m_SELL_3B7A1818853E826B_chart.png",
+      "status": "SENT",
+      "message_id": 183,
+      "attempts": 1,
+      "created_at": "2026-12-15T20:27:28.536893+06:00",
+      "sent_at": "2026-12-15T20:27:40.559519+06:00",
+      "next_retry_at": null,
+      "last_error": null
+    },
+    {
+      "event_id": "d77233ba13a20799de99",
+      "trade_id": "DFD72E2D83417BA2",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>DFD72E2D83417BA2</code>\nMarket: AUDUSD\nDirection: BUY\nTimeframe: 30m\n\nEntry: 0.64470375\nSL: 0.64412236\nTP: 0.6464479\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T19:31:13.444123+06:00\nExit Time: 2026-12-15T20:27:33.750369+06:00\nRuntime: 0d 0h 56m 20s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 184,
+      "attempts": 1,
+      "created_at": "2026-12-15T20:27:33.750420+06:00",
+      "sent_at": "2026-12-15T20:27:41.300922+06:00",
+      "next_retry_at": null,
+      "last_error": null
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 100,
+  "scan_count": 120,
   "data_failures": 0,
   "telegram_failures": 0
 }
