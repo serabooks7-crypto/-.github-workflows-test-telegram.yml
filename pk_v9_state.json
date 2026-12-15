@@ -49,7 +49,8 @@
       "signal_key": "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY",
       "telegram_message_id": 182,
       "telegram_delivery_error": null,
-      "last_delivery_update": "2026-12-15T19:31:18.563325+06:00"
+      "last_delivery_update": "2026-12-15T19:31:18.563325+06:00",
+      "last_monitor_candle": "2026-12-15T13:00:00+00:00"
     }
   ],
   "seen": [
@@ -92,7 +93,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 40,
+  "scan_count": 60,
   "data_failures": 0,
   "telegram_failures": 0
 }
