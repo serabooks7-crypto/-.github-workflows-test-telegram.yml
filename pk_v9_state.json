@@ -23,7 +23,33 @@
       "signal_key": "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
-      "last_delivery_update": "2026-12-15T19:21:38.310402+06:00"
+      "last_delivery_update": "2026-12-15T19:21:38.310402+06:00",
+      "last_monitor_candle": "2026-12-15T10:00:00+00:00"
+    },
+    {
+      "symbol": "AUDUSD",
+      "timeframe": "30m",
+      "direction": "BUY",
+      "entry_reference": 0.64470374584198,
+      "rvi_main": -0.35279247266370356,
+      "rvi_signal": -0.4336816241496217,
+      "signal_time": "2026-12-15T13:00:00+00:00",
+      "status": "ACTIVE",
+      "trade_id": "DFD72E2D83417BA2",
+      "entry": 0.64470375,
+      "sl": 0.64412236,
+      "tp": 0.6464479,
+      "stop_loss": 0.64412236,
+      "take_profit": 0.6464479,
+      "risk_distance": 0.00058138,
+      "risk_reward": 3.0,
+      "entry_time": "2026-12-15T19:31:13.444123+06:00",
+      "telegram_delivery_status": "SENT",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY",
+      "telegram_message_id": 182,
+      "telegram_delivery_error": null,
+      "last_delivery_update": "2026-12-15T19:31:18.563325+06:00"
     }
   ],
   "seen": [
@@ -31,7 +57,8 @@
     "XAGUSD|15m|SELL|2026-12-14 19:15:00 +06",
     "XAGUSD|30m|BUY|2026-12-15 01:00:00 +06",
     "XAUUSD|30m|BUY|2026-12-15 01:00:00 +06",
-    "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY"
+    "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
+    "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY"
   ],
   "outbox": [
     {
@@ -47,11 +74,25 @@
       "sent_at": "2026-12-15T19:21:38.309612+06:00",
       "next_retry_at": null,
       "last_error": null
+    },
+    {
+      "event_id": "0663e350c56cdcd70ab3",
+      "trade_id": "DFD72E2D83417BA2",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>DFD72E2D83417BA2</code>\nMarket: AUDUSD\nDirection: BUY\nTimeframe: 30m\n\nEntry: <code>0.64470375</code>\nSL: <code>0.64412236</code>\nTP: <code>0.6464479</code>\nRisk Reward: 1:3\n\nRVI Main: -0.3528\nRVI Signal: -0.4337\nSignal Time: 2026-12-15T13:00:00+00:00\nBangladesh Time: 2026-12-15 19:31:13\n\nSL: Confirmed Swing (3L + 3R)\nChart: Heiken Ashi / Visual Drawings",
+      "chart_path": "pk_v9_charts/AUDUSD_30m_BUY_DFD72E2D83417BA2_chart.png",
+      "status": "SENT",
+      "message_id": 182,
+      "attempts": 1,
+      "created_at": "2026-12-15T19:31:13.867258+06:00",
+      "sent_at": "2026-12-15T19:31:18.562639+06:00",
+      "next_retry_at": null,
+      "last_error": null
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 20,
+  "scan_count": 40,
   "data_failures": 0,
   "telegram_failures": 0
 }
