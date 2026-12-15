@@ -1,187 +1,199 @@
 
-# ============================================================
-# PK BOT V9 — SWING HIGH / LOW
-# ============================================================
+"""
+PK BOT V9 - Swing Detection Module
 
-import numpy as np
-import pandas as pd
+FINAL RULE:
+Swing Left  = 2
+Swing Right = 2
 
-from pk_v9_config import SWING_LEFT, SWING_RIGHT
+Only confirmed swings are used.
+Stop Loss uses the latest confirmed swing.
+"""
 
+from typing import Any, Dict, List, Optional
 
-def validate_data(df):
+SWING_LEFT = 2
+SWING_RIGHT = 2
 
-    required = ["High", "Low"]
-
-    if df is None or df.empty:
-        raise ValueError("Empty market data")
-
-    for col in required:
-        if col not in df.columns:
-            raise ValueError(f"Missing column: {col}")
-
-    return df.copy()
+SWING_DESCRIPTION = "Confirmed Swing (2L + 2R)"
 
 
-# ------------------------------------------------------------
-# SWING HIGH / LOW DETECTION
-# ------------------------------------------------------------
+def _get_candles(candles):
+    """Convert DataFrame or list of dictionaries into candle dictionaries."""
 
-def detect_swings(
-    df,
-    left=SWING_LEFT,
-    right=SWING_RIGHT
-):
+    if hasattr(candles, "to_dict"):
+        try:
+            return candles.to_dict("records")
+        except Exception:
+            pass
 
-    df = validate_data(df)
-
-    if left < 1 or right < 1:
-        raise ValueError("Swing parameters must be positive")
-
-    result = df.copy()
-
-    result["SWING_HIGH"] = np.nan
-    result["SWING_LOW"] = np.nan
-
-    highs = result["High"].to_numpy(dtype=float)
-    lows = result["Low"].to_numpy(dtype=float)
-
-    swing_highs = np.full(len(result), np.nan)
-    swing_lows = np.full(len(result), np.nan)
-
-    for i in range(left, len(result) - right):
-
-        high_window = highs[i-left:i+right+1]
-        low_window = lows[i-left:i+right+1]
-
-        current_high = highs[i]
-        current_low = lows[i]
-
-        if (
-            np.isfinite(current_high)
-            and current_high == np.max(high_window)
-            and np.count_nonzero(high_window == current_high) == 1
-        ):
-            swing_highs[i] = current_high
-
-        if (
-            np.isfinite(current_low)
-            and current_low == np.min(low_window)
-            and np.count_nonzero(low_window == current_low) == 1
-        ):
-            swing_lows[i] = current_low
-
-    result["SWING_HIGH"] = swing_highs
-    result["SWING_LOW"] = swing_lows
-
-    # A swing becomes confirmed only after right candles close.
-
-    result["SWING_HIGH_CONFIRMED"] = (
-        result["SWING_HIGH"].shift(right)
-    )
-
-    result["SWING_LOW_CONFIRMED"] = (
-        result["SWING_LOW"].shift(right)
-    )
-
-    return result
+    return list(candles)
 
 
-# ------------------------------------------------------------
-# LATEST CONFIRMED SWINGS
-# ------------------------------------------------------------
+def _price(candle, field):
+    """Read OHLC values safely."""
 
-def get_latest_swings(df):
+    value = candle.get(field)
 
-    if "SWING_HIGH" not in df.columns:
-        df = detect_swings(df)
+    if value is None:
+        raise ValueError(f"Missing candle field: {field}")
 
-    confirmed_highs = df["SWING_HIGH"].dropna()
-    confirmed_lows = df["SWING_LOW"].dropna()
+    return float(value)
 
-    latest_high = (
-        float(confirmed_highs.iloc[-1])
-        if not confirmed_highs.empty
-        else None
-    )
 
-    latest_low = (
-        float(confirmed_lows.iloc[-1])
-        if not confirmed_lows.empty
-        else None
-    )
+def detect_swing_points(
+    candles,
+    left_bars: int = SWING_LEFT,
+    right_bars: int = SWING_RIGHT
+) -> Dict[str, List[Dict[str, Any]]]:
+
+    if left_bars != 2 or right_bars != 2:
+        raise ValueError("PK V9 requires Swing Left 2 + Swing Right 2.")
+
+    data = _get_candles(candles)
+
+    swing_highs = []
+    swing_lows = []
+
+    total = len(data)
+
+    if total < left_bars + right_bars + 1:
+        return {
+            "swing_highs": [],
+            "swing_lows": [],
+            "swing_setting": "2L + 2R"
+        }
+
+    # Last two candles cannot confirm a swing.
+    for i in range(left_bars, total - right_bars):
+
+        current = data[i]
+
+        current_high = _price(current, "high")
+        current_low = _price(current, "low")
+
+        left = data[i - left_bars:i]
+        right = data[i + 1:i + right_bars + 1]
+
+        # Swing High: strictly higher than all 2 candles
+        # on both sides.
+        is_swing_high = all(
+            current_high > _price(c, "high")
+            for c in left + right
+        )
+
+        # Swing Low: strictly lower than all 2 candles
+        # on both sides.
+        is_swing_low = all(
+            current_low < _price(c, "low")
+            for c in left + right
+        )
+
+        candle_time = current.get(
+            "time",
+            current.get("timestamp")
+        )
+
+        if is_swing_high:
+            swing_highs.append({
+                "index": i,
+                "time": candle_time,
+                "price": current_high,
+                "type": "SWING_HIGH",
+                "left_bars": 2,
+                "right_bars": 2,
+                "confirmed": True
+            })
+
+        if is_swing_low:
+            swing_lows.append({
+                "index": i,
+                "time": candle_time,
+                "price": current_low,
+                "type": "SWING_LOW",
+                "left_bars": 2,
+                "right_bars": 2,
+                "confirmed": True
+            })
 
     return {
-        "swing_high": latest_high,
-        "swing_low": latest_low,
+        "swing_highs": swing_highs,
+        "swing_lows": swing_lows,
+        "swing_setting": "2L + 2R"
     }
 
 
-# ------------------------------------------------------------
-# SUPPORT / RESISTANCE
-# ------------------------------------------------------------
+def get_latest_confirmed_swing(
+    candles,
+    direction: str
+) -> Optional[Dict[str, Any]]:
 
-def get_support_resistance(df, lookback=100):
+    swings = detect_swing_points(candles)
 
-    if "SWING_HIGH" not in df.columns:
-        df = detect_swings(df)
+    direction = direction.upper()
 
-    recent = df.tail(lookback)
+    if direction in ("BUY", "LONG"):
+        points = swings["swing_lows"]
 
-    resistance_values = (
-        recent["SWING_HIGH"]
-        .dropna()
-        .tolist()
+    elif direction in ("SELL", "SHORT"):
+        points = swings["swing_highs"]
+
+    else:
+        raise ValueError("Direction must be BUY or SELL.")
+
+    if not points:
+        return None
+
+    return points[-1]
+
+
+def calculate_swing_stop_loss(
+    candles,
+    direction: str,
+    entry_price: float,
+    buffer: float = 0.0
+) -> Optional[float]:
+
+    direction = direction.upper()
+
+    swing = get_latest_confirmed_swing(
+        candles,
+        direction
     )
 
-    support_values = (
-        recent["SWING_LOW"]
-        .dropna()
-        .tolist()
-    )
+    if swing is None:
+        return None
 
-    resistance = (
-        float(resistance_values[-1])
-        if resistance_values
-        else None
-    )
+    entry_price = float(entry_price)
+    buffer = abs(float(buffer))
 
-    support = (
-        float(support_values[-1])
-        if support_values
-        else None
-    )
+    swing_price = float(swing["price"])
+
+    if direction in ("BUY", "LONG"):
+
+        stop_loss = swing_price - buffer
+
+        if stop_loss >= entry_price:
+            return None
+
+        return stop_loss
+
+    if direction in ("SELL", "SHORT"):
+
+        stop_loss = swing_price + buffer
+
+        if stop_loss <= entry_price:
+            return None
+
+        return stop_loss
+
+    return None
+
+
+def get_swing_configuration():
 
     return {
-        "support": support,
-        "resistance": resistance,
+        "swing_left": 2,
+        "swing_right": 2,
+        "description": SWING_DESCRIPTION
     }
-
-
-# ------------------------------------------------------------
-# SWING SUMMARY
-# ------------------------------------------------------------
-
-def calculate_swing_analysis(df):
-
-    result = detect_swings(df)
-
-    latest = get_latest_swings(result)
-
-    levels = get_support_resistance(result)
-
-    return {
-        "data": result,
-        "swing_high": latest["swing_high"],
-        "swing_low": latest["swing_low"],
-        "support": levels["support"],
-        "resistance": levels["resistance"],
-    }
-
-
-# ------------------------------------------------------------
-# COMPATIBILITY ALIASES
-# ------------------------------------------------------------
-
-find_swings = detect_swings
-calculate_swings = calculate_swing_analysis
