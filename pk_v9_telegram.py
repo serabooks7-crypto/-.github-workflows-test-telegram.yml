@@ -1,400 +1,333 @@
 
+# ============================================================
+# PK BOT V9 — TELEGRAM DELIVERY
+# ============================================================
+
 import os
 import time
+import logging
 import requests
-from datetime import datetime
-from zoneinfo import ZoneInfo
+
+from pk_v9_config import (
+    ENABLE_TELEGRAM,
+    TELEGRAM_BOT_TOKEN_ENV,
+    TELEGRAM_CHAT_ID_ENV,
+)
+
+logger = logging.getLogger(__name__)
+
+API_TIMEOUT = 30
+MAX_RETRIES = 3
 
 
-# =====================================================
-# PK BOT V9 - TELEGRAM DELIVERY ENGINE
-# =====================================================
+# ------------------------------------------------------------
+# TELEGRAM CONFIGURATION
+# ------------------------------------------------------------
 
-BD_TZ = ZoneInfo("Asia/Dhaka")
+def get_telegram_config():
 
-API_TIMEOUT = 25
-MAX_RETRIES = 5
+    token = os.getenv(TELEGRAM_BOT_TOKEN_ENV)
+    chat_id = os.getenv(TELEGRAM_CHAT_ID_ENV)
 
-RETRY_BASE_SECONDS = 30
+    if not token or not chat_id:
+        logger.error("Telegram credentials missing")
+        return None, None
 
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
-
-
-# =====================================================
-# 1. TIME
-# =====================================================
-
-def current_time():
-
-    return datetime.now(BD_TZ).isoformat()
+    return token, chat_id
 
 
-# =====================================================
-# 2. TELEGRAM API
-# =====================================================
+# ------------------------------------------------------------
+# API REQUEST
+# ------------------------------------------------------------
 
-def telegram_request(method, payload, photo=None):
+def telegram_request(
+    endpoint,
+    data=None,
+    files=None
+):
 
-    if not TOKEN or not CHAT_ID:
-
+    if not ENABLE_TELEGRAM:
         return {
-            "success": False,
-            "error": "Telegram credentials missing"
+            "ok": False,
+            "error": "Telegram disabled"
         }
 
-    if photo and os.path.isfile(photo):
+    token, chat_id = get_telegram_config()
 
-        url = (
-            f"https://api.telegram.org/"
-            f"bot{TOKEN}/sendPhoto"
-        )
+    if not token or not chat_id:
+        return {
+            "ok": False,
+            "error": "Missing Telegram credentials"
+        }
 
-        try:
+    url = (
+        f"https://api.telegram.org/bot{token}/{endpoint}"
+    )
 
-            with open(photo, "rb") as image_file:
+    if data is None:
+        data = {}
 
-                response = requests.post(
-                    url,
-                    data=payload,
-                    files={
-                        "photo": image_file
-                    },
-                    timeout=API_TIMEOUT
-                )
+    data["chat_id"] = chat_id
 
-        except Exception as error:
-
-            return {
-                "success": False,
-                "error": str(error)
-            }
-
-    else:
-
-        url = (
-            f"https://api.telegram.org/"
-            f"bot{TOKEN}/sendMessage"
-        )
+    for attempt in range(MAX_RETRIES):
 
         try:
 
             response = requests.post(
                 url,
-                json=payload,
+                data=data,
+                files=files,
                 timeout=API_TIMEOUT
             )
 
-        except Exception as error:
+            response.raise_for_status()
+
+            result = response.json()
+
+            if result.get("ok"):
+                return result
+
+            logger.error(
+                "Telegram API error: %s",
+                result
+            )
+
+            return result
+
+        except requests.RequestException as error:
+
+            logger.warning(
+                "Telegram attempt %s failed: %s",
+                attempt + 1,
+                error
+            )
+
+            if attempt < MAX_RETRIES - 1:
+                time.sleep(2 ** attempt)
+
+        except ValueError as error:
+
+            logger.error(
+                "Telegram invalid response: %s",
+                error
+            )
 
             return {
-                "success": False,
+                "ok": False,
                 "error": str(error)
             }
 
+    return {
+        "ok": False,
+        "error": "Telegram delivery failed after retries"
+    }
+
+
+# ------------------------------------------------------------
+# MESSAGE FORMATTER
+# ------------------------------------------------------------
+
+def format_signal_message(signal):
+
+    direction = str(
+        signal.get("direction", "")
+    ).upper()
+
+    symbol = signal.get("symbol", "UNKNOWN")
+    timeframe = signal.get("timeframe", "UNKNOWN")
+
+    entry = signal.get(
+        "entry",
+        signal.get("entry_reference")
+    )
+
+    sl = signal.get("sl")
+    tp1 = signal.get("tp1")
+
+    rvi = signal.get("rvi_main")
+
+    if direction not in ("BUY", "SELL"):
+        raise ValueError("Invalid signal direction")
+
+    if entry is None or sl is None or tp1 is None:
+        raise ValueError("Incomplete trade information")
+
+    emoji = "🟢" if direction == "BUY" else "🔴"
+
+    message = (
+        f"{emoji} <b>PK BOT V9 SIGNAL</b>\n"
+        f"━━━━━━━━━━━━━━━━━━\n"
+        f"📊 <b>Market:</b> {symbol}\n"
+        f"⏱ <b>Timeframe:</b> {timeframe}\n"
+        f"📌 <b>Direction:</b> {direction}\n"
+        f"━━━━━━━━━━━━━━━━━━\n"
+        f"🎯 <b>Entry:</b> {float(entry):.8f}\n"
+        f"🛑 <b>Stop Loss:</b> {float(sl):.8f}\n"
+        f"🏁 <b>TP1:</b> {float(tp1):.8f}\n"
+        f"📐 <b>Risk/Reward:</b> 1:3\n"
+    )
+
+    if rvi is not None:
+        message += (
+            f"📈 <b>RVI Main:</b> {float(rvi):.6f}\n"
+        )
+
+    message += (
+        f"━━━━━━━━━━━━━━━━━━\n"
+        f"⚙️ <b>System:</b> PK BOT V9\n"
+        f"🔒 <b>Status:</b> Closed Candle Confirmed"
+    )
+
+    return message
+
+
+# ------------------------------------------------------------
+# SEND TEXT MESSAGE
+# ------------------------------------------------------------
+
+def send_telegram_message(message):
+
+    result = telegram_request(
+        "sendMessage",
+        data={
+            "text": message,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+    )
+
+    if result.get("ok"):
+        logger.info("Telegram message delivered")
+        return True
+
+    logger.error(
+        "Telegram message delivery failed: %s",
+        result.get("error", result)
+    )
+
+    return False
+
+
+# ------------------------------------------------------------
+# SEND SIGNAL
+# ------------------------------------------------------------
+
+def send_signal(signal):
+
     try:
 
-        result = response.json()
+        message = format_signal_message(signal)
+
+        return send_telegram_message(message)
 
     except Exception:
 
-        return {
-            "success": False,
-            "error": (
-                f"Invalid Telegram response: "
-                f"HTTP {response.status_code}"
-            )
-        }
+        logger.exception("Signal sending failed")
 
-    if (
-        response.status_code == 200
-        and result.get("ok") is True
-    ):
-
-        message = result.get(
-            "result",
-            {}
-        )
-
-        return {
-            "success": True,
-            "message_id": message.get("message_id"),
-            "chat_id": message.get("chat", {}).get("id"),
-            "sent_at": current_time()
-        }
-
-    return {
-        "success": False,
-        "error": result.get(
-            "description",
-            f"HTTP {response.status_code}"
-        )
-    }
+        return False
 
 
-# =====================================================
-# 3. SEND SIGNAL
-# =====================================================
+# ------------------------------------------------------------
+# SEND CHART
+# ------------------------------------------------------------
 
-def send_signal(message, chart_path=None):
+def send_telegram_photo(
+    image,
+    caption=None
+):
 
-    payload = {
-        "chat_id": CHAT_ID,
-        "caption": message,
-        "parse_mode": "HTML"
-    }
+    if image is None:
+        logger.error("Chart image is empty")
+        return False
 
-    if chart_path and os.path.isfile(chart_path):
+    try:
+
+        if hasattr(image, "seek"):
+            image.seek(0)
 
         result = telegram_request(
             "sendPhoto",
-            payload,
-            photo=chart_path
+            data={
+                "caption": caption or "",
+                "parse_mode": "HTML",
+            },
+            files={
+                "photo": (
+                    "pk_v9_chart.png",
+                    image,
+                    "image/png"
+                )
+            }
         )
 
-    else:
+        if result.get("ok"):
+            logger.info("Telegram chart delivered")
+            return True
 
-        payload["text"] = message
-
-        payload.pop("caption", None)
-
-        result = telegram_request(
-            "sendMessage",
-            payload
+        logger.error(
+            "Telegram chart delivery failed: %s",
+            result
         )
 
-    return result
-
-
-# =====================================================
-# 4. SEND RESULT
-# =====================================================
-
-def send_result(message):
-
-    payload = {
-        "chat_id": CHAT_ID,
-        "text": message,
-        "parse_mode": "HTML"
-    }
-
-    return telegram_request(
-        "sendMessage",
-        payload
-    )
-
-
-# =====================================================
-# 5. SEND DAILY REPORT
-# =====================================================
-
-def send_daily_report(message):
-
-    payload = {
-        "chat_id": CHAT_ID,
-        "text": message,
-        "parse_mode": "HTML"
-    }
-
-    return telegram_request(
-        "sendMessage",
-        payload
-    )
-
-
-# =====================================================
-# 6. DELIVERY STATUS
-# =====================================================
-
-def delivery_status(result):
-
-    if result.get("success"):
-
-        return {
-            "status": "SENT",
-            "message_id": result.get("message_id"),
-            "sent_at": result.get("sent_at"),
-            "error": None
-        }
-
-    return {
-        "status": "FAILED",
-        "message_id": None,
-        "sent_at": None,
-        "error": result.get("error")
-    }
-
-
-# =====================================================
-# 7. RETRY DELAY
-# =====================================================
-
-def retry_delay(attempt):
-
-    delay = (
-        RETRY_BASE_SECONDS *
-        (2 ** max(0, attempt - 1))
-    )
-
-    return min(delay, 1800)
-
-
-# =====================================================
-# 8. CREATE DELIVERY EVENT
-# =====================================================
-
-def create_delivery_event(
-    event_id,
-    trade_id,
-    event_type,
-    message,
-    chart_path=None
-):
-
-    return {
-        "event_id": str(event_id),
-        "trade_id": str(trade_id),
-        "event_type": str(event_type),
-
-        "message": str(message),
-        "chart_path": chart_path,
-
-        "status": "PENDING",
-        "message_id": None,
-
-        "attempts": 0,
-        "created_at": current_time(),
-        "sent_at": None,
-        "next_retry_at": None,
-
-        "last_error": None
-    }
-
-
-# =====================================================
-# 9. SEND OUTBOX EVENT
-# =====================================================
-
-def deliver_event(event):
-
-    event["attempts"] = (
-        int(event.get("attempts", 0)) + 1
-    )
-
-    event["status"] = "SENDING"
-
-    if event.get("event_type") == "SIGNAL":
-
-        result = send_signal(
-            event["message"],
-            event.get("chart_path")
-        )
-
-    elif event.get("event_type") == "RESULT":
-
-        result = send_result(
-            event["message"]
-        )
-
-    elif event.get("event_type") == "DAILY_REPORT":
-
-        result = send_daily_report(
-            event["message"]
-        )
-
-    else:
-
-        result = {
-            "success": False,
-            "error": "Unknown event type"
-        }
-
-    if result.get("success"):
-
-        event["status"] = "SENT"
-
-        event["message_id"] = result.get(
-            "message_id"
-        )
-
-        event["sent_at"] = result.get(
-            "sent_at"
-        )
-
-        event["last_error"] = None
-
-        event["next_retry_at"] = None
-
-    else:
-
-        event["status"] = "FAILED"
-
-        event["last_error"] = result.get(
-            "error"
-        )
-
-        event["next_retry_at"] = (
-            time.time() +
-            retry_delay(event["attempts"])
-        )
-
-    return event
-
-
-# =====================================================
-# 10. RETRY ELIGIBILITY
-# =====================================================
-
-def should_retry(event):
-
-    if event.get("status") == "SENT":
         return False
 
-    if int(event.get("attempts", 0)) >= MAX_RETRIES:
+    except Exception:
+
+        logger.exception("Chart delivery error")
+
         return False
 
-    next_retry = event.get("next_retry_at")
 
-    if next_retry is None:
+# ------------------------------------------------------------
+# SEND SIGNAL + CHART
+# ------------------------------------------------------------
+
+def send_signal_with_chart(signal, chart_buffer):
+
+    try:
+
+        message = format_signal_message(signal)
+
+        if chart_buffer is None:
+            return send_telegram_message(message)
+
+        return send_telegram_photo(
+            chart_buffer,
+            caption=message
+        )
+
+    except Exception:
+
+        logger.exception(
+            "Signal and chart delivery failed"
+        )
+
+        return False
+
+
+# ------------------------------------------------------------
+# DELIVERY STATUS
+# ------------------------------------------------------------
+
+def check_telegram_connection():
+
+    result = telegram_request("getMe")
+
+    if result.get("ok"):
+
+        logger.info("Telegram bot connection successful")
         return True
 
-    return time.time() >= float(next_retry)
+    logger.error("Telegram bot connection unsuccessful")
+
+    return False
 
 
-# =====================================================
-# 11. TRADE DELIVERY STATUS UPDATE
-# =====================================================
+# ------------------------------------------------------------
+# COMPATIBILITY ALIASES
+# ------------------------------------------------------------
 
-def update_trade_delivery(trade, event):
-
-    event_type = event.get("event_type")
-
-    status = event.get("status")
-
-    if event_type == "SIGNAL":
-
-        trade["telegram_delivery_status"] = status
-
-        trade["telegram_message_id"] = (
-            event.get("message_id")
-        )
-
-        trade["telegram_delivery_error"] = (
-            event.get("last_error")
-        )
-
-    elif event_type == "RESULT":
-
-        trade["result_delivery_status"] = status
-
-        trade["result_message_id"] = (
-            event.get("message_id")
-        )
-
-        trade["result_delivery_error"] = (
-            event.get("last_error")
-        )
-
-    trade["last_delivery_update"] = current_time()
-
-    return trade
+send_message = send_telegram_message
+send_photo = send_telegram_photo
+send_trade_signal = send_signal
+send_chart_signal = send_signal_with_chart
