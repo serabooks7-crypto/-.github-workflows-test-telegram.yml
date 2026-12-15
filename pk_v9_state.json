@@ -1,10 +1,57 @@
 {
-  "trades": [],
+  "trades": [
+    {
+      "symbol": "ETHUSD",
+      "timeframe": "2h",
+      "direction": "BUY",
+      "entry_reference": 1385.4000244140625,
+      "rvi_main": -0.38410090769017374,
+      "rvi_signal": -0.394424935924864,
+      "signal_time": "2026-12-15T10:00:00+00:00",
+      "status": "ACTIVE",
+      "trade_id": "F3AEDACC5DC32E89",
+      "entry": 1385.40002441,
+      "sl": 1367.48999023,
+      "tp": 1439.13012695,
+      "stop_loss": 1367.48999023,
+      "take_profit": 1439.13012695,
+      "risk_distance": 17.91003418,
+      "risk_reward": 3.0,
+      "entry_time": "2026-12-15T19:21:25.161093+06:00",
+      "telegram_delivery_status": "SENT",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
+      "telegram_message_id": 181,
+      "telegram_delivery_error": null,
+      "last_delivery_update": "2026-12-15T19:21:38.310402+06:00"
+    }
+  ],
   "seen": [
     "US10|15m|SELL|2026-12-11 13:35:00-06:00",
     "XAGUSD|15m|SELL|2026-12-14 19:15:00 +06",
     "XAGUSD|30m|BUY|2026-12-15 01:00:00 +06",
-    "XAUUSD|30m|BUY|2026-12-15 01:00:00 +06"
+    "XAUUSD|30m|BUY|2026-12-15 01:00:00 +06",
+    "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY"
   ],
-  "last_report_date": "2026-12-12"
+  "outbox": [
+    {
+      "event_id": "428c8a0e5cf893d3836a",
+      "trade_id": "F3AEDACC5DC32E89",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>F3AEDACC5DC32E89</code>\nMarket: ETHUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: <code>1385.40002441</code>\nSL: <code>1367.48999023</code>\nTP: <code>1439.13012695</code>\nRisk Reward: 1:3\n\nRVI Main: -0.3841\nRVI Signal: -0.3944\nSignal Time: 2026-12-15T10:00:00+00:00\nBangladesh Time: 2026-12-15 19:21:25\n\nSL: Confirmed Swing (3L + 3R)\nChart: Heiken Ashi / Visual Drawings",
+      "chart_path": "pk_v9_charts/ETHUSD_2h_BUY_F3AEDACC5DC32E89.png",
+      "status": "SENT",
+      "message_id": 181,
+      "attempts": 1,
+      "created_at": "2026-12-15T19:21:25.662826+06:00",
+      "sent_at": "2026-12-15T19:21:38.309612+06:00",
+      "next_retry_at": null,
+      "last_error": null
+    }
+  ],
+  "last_report_date": "2026-12-12",
+  "daily_stats": {},
+  "scan_count": 20,
+  "data_failures": 0,
+  "telegram_failures": 0
 }
