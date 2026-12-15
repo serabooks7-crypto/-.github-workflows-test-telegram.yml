@@ -1,110 +1,187 @@
 
-"""
-PK BOT V9 - Swing SL / TP Engine
-Risk Reward: 1:4
-Confirmed pivot: 2 left + 2 right
-"""
+# ============================================================
+# PK BOT V9 — SWING HIGH / LOW
+# ============================================================
 
-from pk_v9_config import (
-    RISK_REWARD,
-    SWING_LEFT,
-    SWING_RIGHT,
-    SL_BUFFER,
-)
+import numpy as np
+import pandas as pd
+
+from pk_v9_config import SWING_LEFT, SWING_RIGHT
 
 
-def find_swing_low(candles):
-    swings = []
+def validate_data(df):
 
-    for i in range(SWING_LEFT, len(candles) - SWING_RIGHT):
-        low = float(candles[i]["low"])
+    required = ["High", "Low"]
 
-        left = [
-            float(candles[j]["low"])
-            for j in range(i - SWING_LEFT, i)
-        ]
+    if df is None or df.empty:
+        raise ValueError("Empty market data")
 
-        right = [
-            float(candles[j]["low"])
-            for j in range(i + 1, i + SWING_RIGHT + 1)
-        ]
+    for col in required:
+        if col not in df.columns:
+            raise ValueError(f"Missing column: {col}")
 
-        if low < min(left) and low < min(right):
-            swings.append(low)
-
-    return swings[-1] if swings else None
+    return df.copy()
 
 
-def find_swing_high(candles):
-    swings = []
+# ------------------------------------------------------------
+# SWING HIGH / LOW DETECTION
+# ------------------------------------------------------------
 
-    for i in range(SWING_LEFT, len(candles) - SWING_RIGHT):
-        high = float(candles[i]["high"])
+def detect_swings(
+    df,
+    left=SWING_LEFT,
+    right=SWING_RIGHT
+):
 
-        left = [
-            float(candles[j]["high"])
-            for j in range(i - SWING_LEFT, i)
-        ]
+    df = validate_data(df)
 
-        right = [
-            float(candles[j]["high"])
-            for j in range(i + 1, i + SWING_RIGHT + 1)
-        ]
+    if left < 1 or right < 1:
+        raise ValueError("Swing parameters must be positive")
 
-        if high > max(left) and high > max(right):
-            swings.append(high)
+    result = df.copy()
 
-    return swings[-1] if swings else None
+    result["SWING_HIGH"] = np.nan
+    result["SWING_LOW"] = np.nan
+
+    highs = result["High"].to_numpy(dtype=float)
+    lows = result["Low"].to_numpy(dtype=float)
+
+    swing_highs = np.full(len(result), np.nan)
+    swing_lows = np.full(len(result), np.nan)
+
+    for i in range(left, len(result) - right):
+
+        high_window = highs[i-left:i+right+1]
+        low_window = lows[i-left:i+right+1]
+
+        current_high = highs[i]
+        current_low = lows[i]
+
+        if (
+            np.isfinite(current_high)
+            and current_high == np.max(high_window)
+            and np.count_nonzero(high_window == current_high) == 1
+        ):
+            swing_highs[i] = current_high
+
+        if (
+            np.isfinite(current_low)
+            and current_low == np.min(low_window)
+            and np.count_nonzero(low_window == current_low) == 1
+        ):
+            swing_lows[i] = current_low
+
+    result["SWING_HIGH"] = swing_highs
+    result["SWING_LOW"] = swing_lows
+
+    # A swing becomes confirmed only after right candles close.
+
+    result["SWING_HIGH_CONFIRMED"] = (
+        result["SWING_HIGH"].shift(right)
+    )
+
+    result["SWING_LOW_CONFIRMED"] = (
+        result["SWING_LOW"].shift(right)
+    )
+
+    return result
 
 
-def calculate_trade_levels(signal, candles, entry_price=None):
+# ------------------------------------------------------------
+# LATEST CONFIRMED SWINGS
+# ------------------------------------------------------------
 
-    direction = signal["direction"]
+def get_latest_swings(df):
 
-    if entry_price is None:
-        entry = float(signal["entry_reference"])
-    else:
-        entry = float(entry_price)
+    if "SWING_HIGH" not in df.columns:
+        df = detect_swings(df)
 
-    if direction == "BUY":
+    confirmed_highs = df["SWING_HIGH"].dropna()
+    confirmed_lows = df["SWING_LOW"].dropna()
 
-        swing = find_swing_low(candles)
+    latest_high = (
+        float(confirmed_highs.iloc[-1])
+        if not confirmed_highs.empty
+        else None
+    )
 
-        if swing is None:
-            return None
-
-        sl = swing - SL_BUFFER
-
-        if sl >= entry:
-            return None
-
-        risk = entry - sl
-        tp = entry + (risk * RISK_REWARD)
-
-    elif direction == "SELL":
-
-        swing = find_swing_high(candles)
-
-        if swing is None:
-            return None
-
-        sl = swing + SL_BUFFER
-
-        if sl <= entry:
-            return None
-
-        risk = sl - entry
-        tp = entry - (risk * RISK_REWARD)
-
-    else:
-        return None
+    latest_low = (
+        float(confirmed_lows.iloc[-1])
+        if not confirmed_lows.empty
+        else None
+    )
 
     return {
-        **signal,
-        "entry": round(entry, 8),
-        "stop_loss": round(sl, 8),
-        "take_profit": round(tp, 8),
-        "risk_distance": round(risk, 8),
-        "risk_reward": RISK_REWARD,
-        "status": "ACTIVE",
+        "swing_high": latest_high,
+        "swing_low": latest_low,
     }
+
+
+# ------------------------------------------------------------
+# SUPPORT / RESISTANCE
+# ------------------------------------------------------------
+
+def get_support_resistance(df, lookback=100):
+
+    if "SWING_HIGH" not in df.columns:
+        df = detect_swings(df)
+
+    recent = df.tail(lookback)
+
+    resistance_values = (
+        recent["SWING_HIGH"]
+        .dropna()
+        .tolist()
+    )
+
+    support_values = (
+        recent["SWING_LOW"]
+        .dropna()
+        .tolist()
+    )
+
+    resistance = (
+        float(resistance_values[-1])
+        if resistance_values
+        else None
+    )
+
+    support = (
+        float(support_values[-1])
+        if support_values
+        else None
+    )
+
+    return {
+        "support": support,
+        "resistance": resistance,
+    }
+
+
+# ------------------------------------------------------------
+# SWING SUMMARY
+# ------------------------------------------------------------
+
+def calculate_swing_analysis(df):
+
+    result = detect_swings(df)
+
+    latest = get_latest_swings(result)
+
+    levels = get_support_resistance(result)
+
+    return {
+        "data": result,
+        "swing_high": latest["swing_high"],
+        "swing_low": latest["swing_low"],
+        "support": levels["support"],
+        "resistance": levels["resistance"],
+    }
+
+
+# ------------------------------------------------------------
+# COMPATIBILITY ALIASES
+# ------------------------------------------------------------
+
+find_swings = detect_swings
+calculate_swings = calculate_swing_analysis
