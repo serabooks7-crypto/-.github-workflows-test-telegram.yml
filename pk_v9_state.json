@@ -24,7 +24,7 @@
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T19:21:38.310402+06:00",
-      "last_monitor_candle": "2026-12-15T12:00:00+00:00"
+      "last_monitor_candle": "2026-12-15T14:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -81,7 +81,33 @@
       "signal_key": "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL",
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
-      "last_delivery_update": "2026-12-15T20:27:40.560438+06:00"
+      "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
+      "last_monitor_candle": "2026-12-15T17:00:00+00:00"
+    },
+    {
+      "symbol": "NZDUSD",
+      "timeframe": "4h",
+      "direction": "BUY",
+      "entry_reference": 0.5357334017753601,
+      "rvi_main": -0.3204739096512848,
+      "rvi_signal": -0.37690978511695605,
+      "signal_time": "2026-12-15T12:00:00+00:00",
+      "status": "ACTIVE",
+      "trade_id": "25C3BAC418845409",
+      "entry": 0.5357334,
+      "sl": 0.53415948,
+      "tp": 0.54045516,
+      "stop_loss": 0.53415948,
+      "take_profit": 0.54045516,
+      "risk_distance": 0.00157392,
+      "risk_reward": 3.0,
+      "entry_time": "2026-12-15T23:46:58.432785+06:00",
+      "telegram_delivery_status": "SENT",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "NZDUSD|4h|2026-12-15T12:00:00+00:00|BUY",
+      "telegram_message_id": 185,
+      "telegram_delivery_error": null,
+      "last_delivery_update": "2026-12-15T23:47:04.042453+06:00"
     }
   ],
   "seen": [
@@ -91,7 +117,8 @@
     "XAUUSD|30m|BUY|2026-12-15 01:00:00 +06",
     "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
     "AUDUSD|30m|2026-12-15T13:00:00+00:00|BUY",
-    "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL"
+    "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL",
+    "NZDUSD|4h|2026-12-15T12:00:00+00:00|BUY"
   ],
   "outbox": [
     {
@@ -149,11 +176,25 @@
       "sent_at": "2026-12-15T20:27:41.300922+06:00",
       "next_retry_at": null,
       "last_error": null
+    },
+    {
+      "event_id": "38de2fc8ee4ec5f58f9e",
+      "trade_id": "25C3BAC418845409",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>25C3BAC418845409</code>\nMarket: NZDUSD\nDirection: BUY\nTimeframe: 4h\n\nEntry: <code>0.5357334</code>\nSL: <code>0.53415948</code>\nTP: <code>0.54045516</code>\nRisk Reward: 1:3\n\nRVI Main: -0.3205\nRVI Signal: -0.3769\nSignal Time: 2026-12-15T12:00:00+00:00\nBangladesh Time: 2026-12-15 23:46:59\n\nSL: Confirmed Swing (3L + 3R)\nChart: Heiken Ashi / Visual Drawings",
+      "chart_path": "pk_v9_charts/NZDUSD_4h_BUY_25C3BAC418845409_chart.png",
+      "status": "SENT",
+      "message_id": 185,
+      "attempts": 1,
+      "created_at": "2026-12-15T23:46:59.201739+06:00",
+      "sent_at": "2026-12-15T23:47:04.041650+06:00",
+      "next_retry_at": null,
+      "last_error": null
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 120,
+  "scan_count": 140,
   "data_failures": 0,
   "telegram_failures": 0
 }
