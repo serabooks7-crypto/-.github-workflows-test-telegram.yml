@@ -12,141 +12,190 @@ import matplotlib.dates as mdates
 from matplotlib.patches import Rectangle
 
 
-# =========================================================
-# PK BOT V9 - COMPLETE CHART ENGINE
-# =========================================================
-
 CHART_DIR = "pk_v9_charts"
 CHART_CANDLES = 160
+
+RVI_LENGTH = 8
+RVI_SIGNAL_LENGTH = 4
+RSI_LENGTH = 14
 
 SWING_LEFT = 3
 SWING_RIGHT = 3
 
-BD_TZ = "Asia/Dhaka"
 
+# --------------------------------------------------
+# DATA PREPARATION
+# --------------------------------------------------
 
-# =========================================================
-# 1. DATA PREPARATION
-# =========================================================
-
-def prepare_data(candles):
-
-    if isinstance(candles, pd.DataFrame):
-        data = candles.copy()
-
-    else:
-        data = pd.DataFrame(candles)
-
-        if "time" in data.columns:
-            data.index = pd.to_datetime(
-                data["time"],
-                errors="coerce",
-                utc=True
-            )
+def prepare_data(frame):
+    data = frame.copy()
 
     if not isinstance(data.index, pd.DatetimeIndex):
-        data.index = pd.to_datetime(
-            data.index,
-            errors="coerce",
-            utc=True
-        )
+        data.index = pd.to_datetime(data.index, errors="coerce")
 
     data = data.loc[~data.index.isna()].copy()
 
     if data.index.tz is None:
         data.index = data.index.tz_localize("UTC")
 
-    data.index = data.index.tz_convert(BD_TZ)
+    data.index = data.index.tz_convert("Asia/Dhaka")
 
-    data.columns = [
-        str(c).lower() for c in data.columns
-    ]
+    data.columns = [str(c).lower() for c in data.columns]
 
-    required = ["open", "high", "low", "close"]
-
-    for col in required:
+    for col in ["open", "high", "low", "close"]:
         if col not in data.columns:
-            raise ValueError(
-                f"Missing OHLC column: {col}"
-            )
+            raise ValueError(f"Missing OHLC column: {col}")
+        data[col] = pd.to_numeric(data[col], errors="coerce")
 
-        data[col] = pd.to_numeric(
-            data[col],
-            errors="coerce"
-        )
-
-    data = data.dropna(subset=required)
-
-    data = data[
-        ~data.index.duplicated(keep="last")
-    ]
+    data = data.dropna(subset=["open", "high", "low", "close"])
+    data = data[~data.index.duplicated(keep="last")]
 
     return data.sort_index()
 
 
-# =========================================================
-# 2. HEIKEN ASHI
-# =========================================================
+# --------------------------------------------------
+# HEIKEN ASHI
+# --------------------------------------------------
 
 def calculate_heiken_ashi(data):
-
     ha = pd.DataFrame(index=data.index)
 
-    if data.empty:
-        return ha
-
     ha["close"] = (
-        data["open"] +
-        data["high"] +
-        data["low"] +
-        data["close"]
+        data["open"] + data["high"] +
+        data["low"] + data["close"]
     ) / 4
 
     ha_open = np.zeros(len(data))
 
+    if len(data) == 0:
+        return ha
+
     ha_open[0] = (
-        data["open"].iloc[0] +
-        data["close"].iloc[0]
+        data["open"].iloc[0] + data["close"].iloc[0]
     ) / 2
 
     for i in range(1, len(data)):
-
         ha_open[i] = (
-            ha_open[i - 1] +
-            ha["close"].iloc[i - 1]
+            ha_open[i - 1] + ha["close"].iloc[i - 1]
         ) / 2
 
     ha["open"] = ha_open
 
     ha["high"] = pd.concat(
-        [
-            data["high"],
-            ha["open"],
-            ha["close"]
-        ],
-        axis=1
+        [data["high"], ha["open"], ha["close"]], axis=1
     ).max(axis=1)
 
     ha["low"] = pd.concat(
-        [
-            data["low"],
-            ha["open"],
-            ha["close"]
-        ],
-        axis=1
+        [data["low"], ha["open"], ha["close"]], axis=1
     ).min(axis=1)
 
-    return ha[
-        ["open", "high", "low", "close"]
-    ]
+    return ha[["open", "high", "low", "close"]]
 
 
-# =========================================================
-# 3. CONFIRMED SWINGS - 3 LEFT + 3 RIGHT
-# =========================================================
+# --------------------------------------------------
+# RVI 8 / SIGNAL 4
+# Same calculation as PK V9 indicator engine
+# Drawing only - never used for signal generation
+# --------------------------------------------------
+
+def weighted_4(values):
+    result = [np.nan] * len(values)
+
+    for i in range(3, len(values)):
+        window = values[i - 3:i + 1]
+
+        if not all(np.isfinite(v) for v in window):
+            continue
+
+        result[i] = (
+            values[i] +
+            2 * values[i - 1] +
+            2 * values[i - 2] +
+            values[i - 3]
+        ) / 6.0
+
+    return result
+
+
+def calculate_rvi_display(data):
+    numerator = (
+        data["close"] - data["open"]
+    ).astype(float).tolist()
+
+    denominator = (
+        data["high"] - data["low"]
+    ).astype(float).tolist()
+
+    smooth_num = weighted_4(numerator)
+    smooth_den = weighted_4(denominator)
+
+    main = [np.nan] * len(data)
+
+    for i in range(len(data)):
+        start = i - RVI_LENGTH + 1
+
+        if start < 0:
+            continue
+
+        n = smooth_num[start:i + 1]
+        d = smooth_den[start:i + 1]
+
+        if not all(np.isfinite(v) for v in n + d):
+            continue
+
+        denominator_sum = sum(d)
+
+        if denominator_sum == 0:
+            continue
+
+        main[i] = sum(n) / denominator_sum
+
+    signal = weighted_4(main)
+
+    return (
+        np.array(main, dtype=float),
+        np.array(signal, dtype=float)
+    )
+
+
+# --------------------------------------------------
+# RSI 14 - WILDER METHOD
+# Drawing only
+# --------------------------------------------------
+
+def calculate_rsi(data, length=14):
+    delta = data["close"].diff()
+
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+
+    avg_gain = gain.ewm(
+        alpha=1 / length,
+        min_periods=length,
+        adjust=False
+    ).mean()
+
+    avg_loss = loss.ewm(
+        alpha=1 / length,
+        min_periods=length,
+        adjust=False
+    ).mean()
+
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+
+    rsi = 100 - (100 / (1 + rs))
+
+    rsi = rsi.where(avg_loss != 0, 100)
+    rsi = rsi.where(avg_gain != 0, 0)
+
+    return rsi
+
+
+# --------------------------------------------------
+# CONFIRMED SWINGS
+# --------------------------------------------------
 
 def find_swings(data):
-
     highs = []
     lows = []
 
@@ -154,52 +203,35 @@ def find_swings(data):
         SWING_LEFT,
         len(data) - SWING_RIGHT
     ):
+        left_high = data["high"].iloc[i-SWING_LEFT:i]
+        right_high = data["high"].iloc[i+1:i+SWING_RIGHT+1]
 
-        current_high = float(
-            data["high"].iloc[i]
-        )
+        left_low = data["low"].iloc[i-SWING_LEFT:i]
+        right_low = data["low"].iloc[i+1:i+SWING_RIGHT+1]
 
-        current_low = float(
-            data["low"].iloc[i]
-        )
-
-        left_high = data["high"].iloc[
-            i - SWING_LEFT:i
-        ]
-
-        right_high = data["high"].iloc[
-            i + 1:i + SWING_RIGHT + 1
-        ]
-
-        left_low = data["low"].iloc[
-            i - SWING_LEFT:i
-        ]
-
-        right_low = data["low"].iloc[
-            i + 1:i + SWING_RIGHT + 1
-        ]
+        current_high = data["high"].iloc[i]
+        current_low = data["low"].iloc[i]
 
         if (
             current_high > left_high.max()
             and current_high > right_high.max()
         ):
-            highs.append((i, current_high))
+            highs.append((i, float(current_high)))
 
         if (
             current_low < left_low.min()
             and current_low < right_low.min()
         ):
-            lows.append((i, current_low))
+            lows.append((i, float(current_low)))
 
     return highs, lows
 
 
-# =========================================================
-# 4. ATR
-# =========================================================
+# --------------------------------------------------
+# ATR FOR SUPPORT / RESISTANCE TOLERANCE
+# --------------------------------------------------
 
-def calculate_atr(data, period=14):
-
+def calculate_atr(data, length=14):
     previous_close = data["close"].shift(1)
 
     tr = pd.concat(
@@ -211,699 +243,519 @@ def calculate_atr(data, period=14):
         axis=1
     ).max(axis=1)
 
-    atr = tr.rolling(
-        period,
-        min_periods=1
-    ).mean()
-
-    return atr
+    return tr.rolling(length).mean()
 
 
-# =========================================================
-# 5. TRENDLINES
-# =========================================================
+# --------------------------------------------------
+# SUPPORT AND RESISTANCE
+# Minimum 3 nearby confirmed swing touches
+# --------------------------------------------------
 
-def draw_trendlines(ax, x, highs, lows):
+def draw_support_resistance(ax, data, x):
+    highs, lows = find_swings(data)
 
-    # Higher Low trendline
+    atr_series = calculate_atr(data)
+    atr_value = atr_series.iloc[-1]
 
-    if len(lows) >= 2:
+    if not np.isfinite(atr_value) or atr_value <= 0:
+        atr_value = (
+            data["high"].iloc[-1] -
+            data["low"].iloc[-1]
+        )
 
-        first = lows[-2]
-        second = lows[-1]
+    tolerance = max(
+        float(atr_value) * 0.20,
+        abs(float(data["close"].iloc[-1])) * 0.0001
+    )
 
-        if second[1] > first[1]:
-
-            ax.plot(
-                [x[first[0]], x[second[0]]],
-                [first[1], second[1]],
-                color="#008C68",
-                linewidth=2,
-                linestyle="--",
-                label="Higher Low Trendline",
-                zorder=5
-            )
-
-    # Lower High trendline
-
-    if len(highs) >= 2:
-
-        first = highs[-2]
-        second = highs[-1]
-
-        if second[1] < first[1]:
-
-            ax.plot(
-                [x[first[0]], x[second[0]]],
-                [first[1], second[1]],
-                color="#D94B4B",
-                linewidth=2,
-                linestyle="--",
-                label="Lower High Trendline",
-                zorder=5
-            )
-
-
-# =========================================================
-# 6. STRONG SUPPORT / RESISTANCE
-# Minimum 3 nearby swing touches
-# =========================================================
-
-def draw_support_resistance(
-    ax,
-    data,
-    x,
-    highs,
-    lows
-):
-
-    atr = calculate_atr(data)
-
-    current_atr = float(atr.iloc[-1])
-
-    if not np.isfinite(current_atr) or current_atr <= 0:
-        return
-
-    tolerance = current_atr * 0.25
-
-    zone_width = current_atr * 0.12
-
-    # Support clusters
-
-    support_levels = [
-        price for _, price in lows
-    ]
-
-    resistance_levels = [
-        price for _, price in highs
-    ]
-
-    def draw_clusters(levels, color, label):
-
+    def draw_zones(points, color, label):
         clusters = []
 
-        for price in levels:
-
+        for index, price in points:
             matched = False
 
             for cluster in clusters:
-
-                if abs(
-                    price - np.mean(cluster)
-                ) <= tolerance:
-
-                    cluster.append(price)
+                if abs(price - cluster["center"]) <= tolerance:
+                    cluster["prices"].append(price)
+                    cluster["indices"].append(index)
+                    cluster["center"] = float(
+                        np.mean(cluster["prices"])
+                    )
                     matched = True
                     break
 
             if not matched:
-                clusters.append([price])
+                clusters.append({
+                    "center": price,
+                    "prices": [price],
+                    "indices": [index]
+                })
 
-        label_used = False
+        valid_clusters = [
+            c for c in clusters if len(c["prices"]) >= 3
+        ]
 
-        for cluster in clusters:
-
-            if len(cluster) < 3:
-                continue
-
-            center = float(np.mean(cluster))
+        for number, cluster in enumerate(valid_clusters):
+            center = cluster["center"]
 
             ax.axhspan(
-                center - zone_width,
-                center + zone_width,
+                center - tolerance,
+                center + tolerance,
                 color=color,
-                alpha=0.16,
-                zorder=1,
-                label=(
-                    label if not label_used else None
-                )
+                alpha=0.12,
+                zorder=1
             )
 
             ax.axhline(
                 center,
                 color=color,
-                linewidth=1.1,
+                linewidth=1.2,
                 linestyle=":",
-                alpha=0.85,
+                alpha=0.9,
+                label=label if number == 0 else None,
                 zorder=2
             )
 
-            label_used = True
-
-    draw_clusters(
-        support_levels,
-        "#008C68",
-        "Strong Support"
-    )
-
-    draw_clusters(
-        resistance_levels,
-        "#D94B4B",
-        "Strong Resistance"
-    )
-
-
-# =========================================================
-# 7. CRT TBS - VISUAL ONLY
-# Turtle Body Sweep heuristic
-# Does NOT affect trading signals
-# =========================================================
-
-def draw_tbs(ax, data, x):
-
-    if len(data) < 3:
-        return
-
-    start = max(1, len(data) - 60)
-
-    buy_label_used = False
-    sell_label_used = False
-
-    for i in range(start, len(data)):
-
-        previous = data.iloc[i - 1]
-        current = data.iloc[i]
-
-        previous_body_high = max(
-            previous["open"],
-            previous["close"]
-        )
-
-        previous_body_low = min(
-            previous["open"],
-            previous["close"]
-        )
-
-        # Bullish Turtle Body Sweep
-
-        bullish_tbs = (
-            current["low"] < previous_body_low
-            and current["close"] > previous_body_low
-        )
-
-        if bullish_tbs:
-
-            ax.scatter(
-                x[i],
-                current["low"],
-                marker="^",
-                s=65,
-                color="#008C68",
-                zorder=7,
-                label=(
-                    "TBS Bullish"
-                    if not buy_label_used else None
-                )
-            )
-
             ax.text(
-                x[i],
-                current["low"],
-                " TBS",
-                color="#008C68",
+                x[-1],
+                center,
+                f" {label} {center:.5f}",
+                color=color,
                 fontsize=7,
-                fontweight="bold",
-                va="top"
+                va="center",
+                ha="left",
+                fontweight="bold"
             )
 
-            buy_label_used = True
+    draw_zones(lows, "#00D68F", "SUPPORT")
+    draw_zones(highs, "#FF5964", "RESISTANCE")
 
-        # Bearish Turtle Body Sweep
 
-        bearish_tbs = (
-            current["high"] > previous_body_high
-            and current["close"] < previous_body_high
-        )
+# --------------------------------------------------
+# TRENDLINES
+# --------------------------------------------------
 
-        if bearish_tbs:
+def draw_trendlines(ax, data, x):
+    swing_highs, swing_lows = find_swings(data)
 
-            ax.scatter(
-                x[i],
-                current["high"],
-                marker="v",
-                s=65,
-                color="#D94B4B",
-                zorder=7,
-                label=(
-                    "TBS Bearish"
-                    if not sell_label_used else None
-                )
+    if len(swing_lows) >= 2:
+        first = swing_lows[-2]
+        second = swing_lows[-1]
+
+        if second[1] > first[1]:
+            slope = (
+                second[1] - first[1]
+            ) / (second[0] - first[0])
+
+            end_price = (
+                first[1] +
+                slope * (len(data) - 1 - first[0])
             )
 
-            ax.text(
-                x[i],
-                current["high"],
-                " TBS",
-                color="#D94B4B",
-                fontsize=7,
-                fontweight="bold",
-                va="bottom"
+            ax.plot(
+                [x[first[0]], x[-1]],
+                [first[1], end_price],
+                color="#00D68F",
+                linewidth=1.8,
+                linestyle="--",
+                label="Uptrend",
+                zorder=5
             )
 
-            sell_label_used = True
+    if len(swing_highs) >= 2:
+        first = swing_highs[-2]
+        second = swing_highs[-1]
+
+        if second[1] < first[1]:
+            slope = (
+                second[1] - first[1]
+            ) / (second[0] - first[0])
+
+            end_price = (
+                first[1] +
+                slope * (len(data) - 1 - first[0])
+            )
+
+            ax.plot(
+                [x[first[0]], x[-1]],
+                [first[1], end_price],
+                color="#FF5964",
+                linewidth=1.8,
+                linestyle="--",
+                label="Downtrend",
+                zorder=5
+            )
 
 
-# =========================================================
-# 8. ENTRY / SL / TP + RISK / REWARD
-# =========================================================
+# --------------------------------------------------
+# ENTRY / SL / TP DRAWING
+# --------------------------------------------------
 
 def draw_trade_position(ax, x, candle_width, trade):
+    try:
+        entry = float(trade["entry"])
+        sl = float(trade["sl"])
+        tp = float(trade["tp"])
 
-    entry = float(trade["entry"])
-    sl = float(trade["sl"])
-    tp = float(trade["tp"])
+        direction = str(
+            trade.get("direction", "")
+        ).upper()
 
-    direction = str(
-        trade.get("direction", "")
-    ).upper()
+        is_buy = direction in ["BUY", "LONG"]
 
-    is_buy = direction in ("BUY", "LONG")
+        if is_buy:
+            valid = sl < entry < tp
+        else:
+            valid = tp < entry < sl
 
-    if is_buy:
-        valid = sl < entry < tp
-    else:
-        valid = tp < entry < sl
+        if not valid:
+            return
 
-    if not valid:
-        print("CHART: Invalid trade levels")
-        return
+        risk = abs(entry - sl)
+        reward = abs(tp - entry)
 
-    risk = abs(entry - sl)
-    reward = abs(tp - entry)
+        if risk <= 0:
+            return
 
-    if risk <= 0:
-        return
+        box_x = x[-1] + candle_width * 2
+        box_width = candle_width * 10
 
-    rr = reward / risk
-
-    risk_pct = risk / entry * 100
-    reward_pct = reward / entry * 100
-
-    # Direction-specific colors
-
-    if is_buy:
-        risk_color = "#E58B8B"
-        reward_color = "#65BD91"
-    else:
-        risk_color = "#E6A36F"
-        reward_color = "#8CA8E8"
-
-    box_x = x[-1] + candle_width * 2
-
-    box_width = candle_width * 9
-
-    label_x = box_x + box_width + candle_width
-
-    # Reward zone
-
-    ax.add_patch(
-        Rectangle(
-            (
-                box_x,
-                min(entry, tp)
-            ),
-            box_width,
-            reward,
-            facecolor=reward_color,
-            edgecolor=reward_color,
-            alpha=0.30,
-            linewidth=1,
-            zorder=3
+        ax.add_patch(
+            Rectangle(
+                (box_x, min(entry, tp)),
+                box_width,
+                reward,
+                facecolor="#00C781",
+                edgecolor="#00C781",
+                alpha=0.20
+            )
         )
-    )
 
-    # Risk zone
-
-    ax.add_patch(
-        Rectangle(
-            (
-                box_x,
-                min(entry, sl)
-            ),
-            box_width,
-            risk,
-            facecolor=risk_color,
-            edgecolor=risk_color,
-            alpha=0.30,
-            linewidth=1,
-            zorder=3
+        ax.add_patch(
+            Rectangle(
+                (box_x, min(entry, sl)),
+                box_width,
+                risk,
+                facecolor="#FF4D5A",
+                edgecolor="#FF4D5A",
+                alpha=0.20
+            )
         )
-    )
 
-    # Entry line
+        ax.plot(
+            [box_x - candle_width, box_x + box_width],
+            [entry, entry],
+            color="#42B8FF",
+            linewidth=1.5
+        )
 
-    ax.plot(
-        [x[0], box_x + box_width],
-        [entry, entry],
-        color="#2878D0",
-        linewidth=1.5,
-        zorder=6
-    )
+        ax.plot(
+            [box_x, box_x + box_width],
+            [tp, tp],
+            color="#00D68F",
+            linestyle="--"
+        )
 
-    # SL line
+        ax.plot(
+            [box_x, box_x + box_width],
+            [sl, sl],
+            color="#FF5964",
+            linestyle="--"
+        )
 
-    ax.plot(
-        [box_x, box_x + box_width],
-        [sl, sl],
-        color="#D94B4B",
-        linestyle="--",
-        linewidth=1.4,
-        zorder=6
-    )
+        label_x = box_x + box_width + candle_width
 
-    # TP line
+        ax.text(
+            label_x, tp,
+            f"TP {tp:.5f}",
+            color="#00D68F",
+            fontsize=8,
+            va="center"
+        )
 
-    ax.plot(
-        [box_x, box_x + box_width],
-        [tp, tp],
-        color="#008C68",
-        linestyle="--",
-        linewidth=1.4,
-        zorder=6
-    )
+        ax.text(
+            label_x, entry,
+            f"ENTRY {entry:.5f}",
+            color="#42B8FF",
+            fontsize=8,
+            va="center"
+        )
 
-    # Price labels
+        ax.text(
+            label_x, sl,
+            f"SL {sl:.5f}",
+            color="#FF5964",
+            fontsize=8,
+            va="center"
+        )
 
-    ax.text(
-        label_x,
-        entry,
-        f"ENTRY  {entry:.5f}",
-        color="#2878D0",
-        fontsize=8,
-        fontweight="bold",
-        va="center"
-    )
+        summary = (
+            f"TARGET: +{reward / entry * 100:.2f}%\n"
+            f"RISK: -{risk / entry * 100:.2f}%\n"
+            f"R:R 1:{reward / risk:.2f}"
+        )
 
-    ax.text(
-        label_x,
-        sl,
-        f"SL  {sl:.5f}  (-{risk_pct:.2f}%)",
-        color="#C43D3D",
-        fontsize=8,
-        fontweight="bold",
-        va="center"
-    )
+        ax.text(
+            0.985, 0.97, summary,
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=9,
+            color="white",
+            bbox=dict(
+                boxstyle="round,pad=0.5",
+                facecolor="#182235",
+                edgecolor="#35445D"
+            )
+        )
 
-    ax.text(
-        label_x,
-        tp,
-        f"TP  {tp:.5f}  (+{reward_pct:.2f}%)",
-        color="#007A55",
-        fontsize=8,
-        fontweight="bold",
-        va="center"
-    )
-
-    summary = (
-        f"{direction} POSITION\n"
-        f"Entry: {entry:.5f}\n"
-        f"Stop Risk: -{risk_pct:.2f}%\n"
-        f"Target: +{reward_pct:.2f}%\n"
-        f"Risk / Reward: 1:{rr:.2f}"
-    )
-
-    ax.text(
-        0.015,
-        0.975,
-        summary,
-        transform=ax.transAxes,
-        ha="left",
-        va="top",
-        fontsize=8,
-        color="#202A35",
-        linespacing=1.5,
-        bbox=dict(
-            boxstyle="round,pad=0.55",
-            facecolor="white",
-            edgecolor="#AAB4C0",
-            alpha=0.95
-        ),
-        zorder=10
-    )
+    except Exception as error:
+        print("TRADE DRAWING ERROR:", error)
 
 
-# =========================================================
-# 9. MAIN CHART GENERATOR
-# Compatible with generate_signal_chart(candles, trade)
-# =========================================================
+# --------------------------------------------------
+# CHART PANELS: PRICE + RVI + RSI
+# --------------------------------------------------
 
-def generate_signal_chart(candles, trade):
-
+def create_chart(frame, trade):
     fig = None
 
     try:
+        data = prepare_data(frame)
 
-        data = prepare_data(candles)
-
-        if len(data) < 20:
-            raise ValueError(
-                "Not enough candles to draw chart"
-            )
+        if len(data) < 40:
+            raise ValueError("Not enough candles for indicators")
 
         data = data.tail(CHART_CANDLES).copy()
 
         ha = calculate_heiken_ashi(data)
 
-        highs, lows = find_swings(data)
+        rvi_main, rvi_signal = calculate_rvi_display(data)
+        rsi = calculate_rsi(data, RSI_LENGTH)
 
         x = mdates.date2num(
             data.index.to_pydatetime()
         )
 
-        if len(x) < 2:
-            raise ValueError(
-                "Insufficient chart timestamps"
-            )
-
         candle_width = (
             np.median(np.diff(x)) * 0.65
+            if len(x) > 1 else 0.01
         )
 
-        fig, ax = plt.subplots(
-            figsize=(17, 9),
-            dpi=140
+        fig, (ax, ax_rvi, ax_rsi) = plt.subplots(
+            3, 1,
+            figsize=(17, 11),
+            dpi=120,
+            sharex=True,
+            gridspec_kw={
+                "height_ratios": [6, 2, 2],
+                "hspace": 0.08
+            }
         )
 
-        # WHITE BACKGROUND
+        fig.patch.set_facecolor("#0B1220")
 
-        fig.patch.set_facecolor("white")
-        ax.set_facecolor("white")
+        for panel in [ax, ax_rvi, ax_rsi]:
+            panel.set_facecolor("#0B1220")
+            panel.tick_params(
+                axis="both",
+                colors="#D0D7E2",
+                labelsize=8
+            )
+            panel.grid(
+                True,
+                color="#263247",
+                linestyle=":",
+                linewidth=0.5,
+                alpha=0.45
+            )
 
-        # -------------------------------------------------
+            for spine in panel.spines.values():
+                spine.set_color("#263247")
+
         # HEIKEN ASHI CANDLES
-        # -------------------------------------------------
-
         for i in range(len(ha)):
-
-            op = float(ha["open"].iloc[i])
-            cl = float(ha["close"].iloc[i])
-            hi = float(ha["high"].iloc[i])
-            lo = float(ha["low"].iloc[i])
-
-            bullish = cl >= op
+            op = ha["open"].iloc[i]
+            cl = ha["close"].iloc[i]
+            hi = ha["high"].iloc[i]
+            lo = ha["low"].iloc[i]
 
             color = (
-                "#16A36A"
-                if bullish
-                else "#D94B4B"
+                "#00C781" if cl >= op else "#FF4D5A"
             )
 
             ax.plot(
-                [x[i], x[i]],
-                [lo, hi],
+                [x[i], x[i]], [lo, hi],
                 color=color,
-                linewidth=0.9,
-                zorder=4
+                linewidth=1.0,
+                zorder=3
             )
 
-            body_bottom = min(op, cl)
-
-            body_height = abs(cl - op)
-
-            if body_height == 0:
-                body_height = max(
-                    abs(hi - lo) * 0.01,
-                    0.000001
-                )
+            body_height = max(abs(cl - op), 0.000001)
 
             ax.add_patch(
                 Rectangle(
-                    (
-                        x[i] - candle_width / 2,
-                        body_bottom
-                    ),
+                    (x[i] - candle_width / 2, min(op, cl)),
                     candle_width,
                     body_height,
                     facecolor=color,
                     edgecolor=color,
                     linewidth=0.5,
-                    zorder=5
+                    zorder=4
                 )
             )
 
-        # -------------------------------------------------
-        # TECHNICAL DRAWINGS
-        # -------------------------------------------------
+        # SUPPORT / RESISTANCE
+        draw_support_resistance(ax, data, x)
 
-        draw_trendlines(
-            ax,
-            x,
-            highs,
-            lows
-        )
+        # TRENDLINES
+        draw_trendlines(ax, data, x)
 
-        draw_support_resistance(
-            ax,
-            data,
-            x,
-            highs,
-            lows
-        )
-
-        draw_tbs(
-            ax,
-            data,
-            x
-        )
-
+        # ENTRY / SL / TP
         draw_trade_position(
-            ax,
-            x,
-            candle_width,
-            trade
+            ax, x, candle_width, trade
         )
 
-        # -------------------------------------------------
-        # CHART INFORMATION
-        # -------------------------------------------------
-
+        # PRICE PANEL
         symbol = trade.get(
-            "symbol",
-            trade.get("pair", "MARKET")
+            "symbol", trade.get("pair", "MARKET")
         )
 
-        timeframe = trade.get(
-            "timeframe",
-            "TF"
-        )
-
-        direction = trade.get(
-            "direction",
-            ""
-        )
-
-        trade_id = trade.get(
-            "trade_id",
-            trade.get("signal_id", "")
-        )
+        timeframe = trade.get("timeframe", "")
+        direction = trade.get("direction", "")
 
         ax.set_title(
-            f"PK BOT V9 | {symbol} | "
-            f"{timeframe} | {direction}\n"
-            f"Trade ID: {trade_id}",
-            color="#17212B",
-            fontsize=13,
+            f"PK BOT V9 | {symbol} | {timeframe} | {direction}",
+            color="white",
+            fontsize=14,
             fontweight="bold",
-            pad=14
+            pad=12
         )
 
-        ax.set_ylabel(
-            "Price",
-            color="#263238",
-            fontsize=10
+        ax.set_ylabel("Price", color="white")
+
+        # RVI PANEL
+        ax_rvi.plot(
+            x, rvi_main,
+            color="#42B8FF",
+            linewidth=1.5,
+            label="RVI Main (8)"
         )
 
-        ax.set_xlabel(
-            "Bangladesh Time (UTC+6)",
-            color="#263238",
-            fontsize=9
+        ax_rvi.plot(
+            x, rvi_signal,
+            color="#FFB84D",
+            linewidth=1.3,
+            label="RVI Signal (4)"
         )
 
-        # -------------------------------------------------
+        ax_rvi.axhline(
+            0,
+            color="#AAB4C3",
+            linewidth=0.8,
+            linestyle=":"
+        )
+
+        ax_rvi.set_ylabel("RVI", color="white")
+
+        ax_rvi.legend(
+            loc="upper left",
+            facecolor="#182235",
+            edgecolor="#35445D",
+            labelcolor="white",
+            fontsize=8
+        )
+
+        # RSI PANEL
+        ax_rsi.plot(
+            x, rsi.values,
+            color="#C792EA",
+            linewidth=1.5,
+            label="RSI (14)"
+        )
+
+        ax_rsi.axhline(
+            70,
+            color="#FF5964",
+            linewidth=0.9,
+            linestyle="--",
+            label="Overbought 70"
+        )
+
+        ax_rsi.axhline(
+            50,
+            color="#AAB4C3",
+            linewidth=0.7,
+            linestyle=":"
+        )
+
+        ax_rsi.axhline(
+            30,
+            color="#00D68F",
+            linewidth=0.9,
+            linestyle="--",
+            label="Oversold 30"
+        )
+
+        ax_rsi.set_ylim(0, 100)
+        ax_rsi.set_ylabel("RSI (14)", color="white")
+
+        ax_rsi.legend(
+            loc="upper left",
+            facecolor="#182235",
+            edgecolor="#35445D",
+            labelcolor="white",
+            fontsize=8
+        )
+
         # TIME AXIS
-        # -------------------------------------------------
+        ax_rsi.set_xlabel(
+            "Bangladesh Standard Time (UTC+6)",
+            color="white"
+        )
 
-        ax.xaxis_date()
+        ax_rsi.xaxis_date()
 
-        ax.xaxis.set_major_formatter(
+        ax_rsi.xaxis.set_major_formatter(
             mdates.DateFormatter(
                 "%d %b %H:%M",
                 tz=data.index.tz
             )
         )
 
-        ax.tick_params(
-            axis="both",
-            colors="#263238",
-            labelsize=8
+        # AUTO-FIT PRICE INCLUDING TRADE LEVELS
+        price_values = [
+            float(data["high"].min()),
+            float(data["low"].min()),
+            float(data["high"].max()),
+            float(data["low"].max())
+        ]
+
+        for key in ["entry", "sl", "tp"]:
+            if key in trade:
+                price_values.append(float(trade[key]))
+
+        price_min = min(price_values)
+        price_max = max(price_values)
+        price_padding = max(
+            (price_max - price_min) * 0.08,
+            abs(price_max) * 0.0005
         )
-
-        ax.grid(
-            True,
-            color="#DDE2E8",
-            linestyle=":",
-            linewidth=0.6,
-            alpha=0.8
-        )
-
-        for spine in ax.spines.values():
-            spine.set_color("#C7CED6")
-
-        # -------------------------------------------------
-        # AUTO FIT
-        # -------------------------------------------------
-
-        price_min = float(data["low"].min())
-        price_max = float(data["high"].max())
-
-        price_range = price_max - price_min
-
-        if price_range <= 0:
-            price_range = max(
-                abs(price_max) * 0.01,
-                0.01
-            )
 
         ax.set_ylim(
-            price_min - price_range * 0.12,
-            price_max + price_range * 0.12
+            price_min - price_padding,
+            price_max + price_padding
         )
 
         ax.set_xlim(
             x[0] - candle_width,
-            x[-1] + candle_width * 17
+            x[-1] + candle_width * 18
         )
-
-        ax.margins(x=0, y=0.04)
-
-        # Legend
-
-        handles, labels = (
-            ax.get_legend_handles_labels()
-        )
-
-        if handles:
-
-            ax.legend(
-                loc="upper right",
-                fontsize=7,
-                frameon=True,
-                facecolor="white",
-                edgecolor="#C7CED6"
-            )
 
         fig.autofmt_xdate(rotation=25)
-
         plt.tight_layout()
 
-        # -------------------------------------------------
-        # SAVE CHART
-        # -------------------------------------------------
-
-        os.makedirs(
-            CHART_DIR,
-            exist_ok=True
-        )
+        os.makedirs(CHART_DIR, exist_ok=True)
 
         safe_symbol = re.sub(
             r"[^A-Za-z0-9_-]",
@@ -923,43 +775,40 @@ def generate_signal_chart(candles, trade):
             str(direction)
         )
 
+        trade_id = str(
+            trade.get("trade_id", trade.get("signal_id", ""))
+        )
+
         safe_id = re.sub(
             r"[^A-Za-z0-9_-]",
             "_",
-            str(trade_id)
-        )
+            trade_id
+        )[-20:]
 
         filename = (
             f"{safe_symbol}_{safe_tf}_"
-            f"{safe_direction}_{safe_id}.png"
+            f"{safe_direction}_{safe_id}_chart.png"
         )
 
         chart_path = os.path.join(
-            CHART_DIR,
-            filename
+            CHART_DIR, filename
         )
 
         fig.savefig(
             chart_path,
-            dpi=140,
-            facecolor="white",
+            facecolor=fig.get_facecolor(),
             bbox_inches="tight"
         )
 
         plt.close(fig)
         fig = None
 
-        print(
-            f"CHART CREATED: {chart_path}"
-        )
+        print("CHART CREATED:", chart_path)
 
         return chart_path
 
     except Exception as error:
-
-        print(
-            f"CHART GENERATION ERROR: {error}"
-        )
+        print("CHART GENERATION ERROR:", str(error))
 
         if fig is not None:
             plt.close(fig)
@@ -967,7 +816,24 @@ def generate_signal_chart(candles, trade):
         return None
 
 
-# Backward-compatible function name
+# --------------------------------------------------
+# MAIN ENGINE COMPATIBILITY
+# --------------------------------------------------
 
-def create_chart(frame, trade):
-    return generate_signal_chart(frame, trade)
+def generate_signal_chart(candles, trade):
+    try:
+        frame = pd.DataFrame(candles)
+
+        if "time" in frame.columns:
+            frame["time"] = pd.to_datetime(
+                frame["time"],
+                errors="coerce",
+                utc=True
+            )
+            frame = frame.set_index("time")
+
+        return create_chart(frame, trade)
+
+    except Exception as error:
+        print("SIGNAL CHART ERROR:", str(error))
+        return None
