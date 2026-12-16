@@ -19,7 +19,7 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T19:21:25.161093+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "SENDING",
+      "result_delivery_status": "SENT",
       "signal_key": "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
@@ -30,8 +30,9 @@
       "realized_r": -1.0,
       "exit_price": 1367.48999023,
       "runtime": "1d 7h 10m 54s",
-      "result_message_id": null,
-      "result_event_id": "058ae5d3551981d1eea5"
+      "result_message_id": 186,
+      "result_event_id": "058ae5d3551981d1eea5",
+      "result_sent_at": "2026-12-16T20:40:50.888916+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -110,7 +111,7 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T23:46:58.432785+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "SENDING",
+      "result_delivery_status": "SENT",
       "signal_key": "NZDUSD|4h|2026-12-15T12:00:00+00:00|BUY",
       "telegram_message_id": 185,
       "telegram_delivery_error": null,
@@ -121,8 +122,9 @@
       "realized_r": -1.0,
       "exit_price": 0.53415948,
       "runtime": "1d 2h 45m 26s",
-      "result_message_id": null,
-      "result_event_id": "9ab69a491349c5f52ee1"
+      "result_message_id": 187,
+      "result_event_id": "9ab69a491349c5f52ee1",
+      "result_sent_at": "2026-12-16T20:40:51.574803+00:00"
     }
   ],
   "seen": [
@@ -212,16 +214,22 @@
       "event_type": "RESULT",
       "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>F3AEDACC5DC32E89</code>\nMarket: ETHUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: 1385.40002441\nSL: 1367.48999023\nTP1: 1439.13012695\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T19:21:25.161093+06:00\nExit Time: 2026-12-17T02:32:19.513764+06:00\nRuntime: 1d 7h 10m 54s",
       "chart_path": null,
-      "status": "SENDING",
-      "message_id": null,
-      "attempts": 0,
+      "status": "SENT",
+      "message_id": 186,
+      "attempts": 1,
       "created_at": "2026-12-16T20:32:19.513834+00:00",
-      "sent_at": null,
+      "sent_at": "2026-12-16T20:40:50.888916+00:00",
       "next_retry_at": null,
       "last_error": null,
-      "last_attempt_at": "2026-12-17T02:32:27.386087+06:00",
-      "success": false,
-      "error": "Event is not eligible for delivery"
+      "last_attempt_at": "2026-12-17T02:40:49.407440+06:00",
+      "success": true,
+      "error": "Event is not eligible for delivery",
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     },
     {
       "event_id": "9ab69a491349c5f52ee1",
@@ -229,21 +237,27 @@
       "event_type": "RESULT",
       "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>25C3BAC418845409</code>\nMarket: NZDUSD\nDirection: BUY\nTimeframe: 4h\n\nEntry: 0.5357334\nSL: 0.53415948\nTP1: 0.54045516\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T23:46:58.432785+06:00\nExit Time: 2026-12-17T02:32:24.449105+06:00\nRuntime: 1d 2h 45m 26s",
       "chart_path": null,
-      "status": "SENDING",
-      "message_id": null,
-      "attempts": 0,
+      "status": "SENT",
+      "message_id": 187,
+      "attempts": 1,
       "created_at": "2026-12-16T20:32:24.449158+00:00",
-      "sent_at": null,
+      "sent_at": "2026-12-16T20:40:51.574803+00:00",
       "next_retry_at": null,
       "last_error": null,
-      "last_attempt_at": "2026-12-17T02:32:27.427902+06:00",
-      "success": false,
-      "error": "Event is not eligible for delivery"
+      "last_attempt_at": "2026-12-17T02:40:50.889940+06:00",
+      "success": true,
+      "error": "Event is not eligible for delivery",
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 220,
+  "scan_count": 240,
   "data_failures": 0,
   "telegram_failures": 0
 }
