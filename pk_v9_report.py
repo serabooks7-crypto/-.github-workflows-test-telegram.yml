@@ -1,21 +1,19 @@
 
 # ============================================================
 # PK BOT V9 — DAILY REPORT
-# TIMEZONE: ASIA/DHAKA
-# TP1 ONLY — NO TP2
+# Asia/Dhaka | TP1 ONLY | NO TP2
+# Compatible with pk_v9_main.py
 # ============================================================
 
 import os
 import json
 import logging
 import urllib.request
-import urllib.error
 
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 BD_TZ = ZoneInfo("Asia/Dhaka")
-
 STATE_FILE = "pk_v9_state.json"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
@@ -23,10 +21,6 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 
 logger = logging.getLogger(__name__)
 
-
-# ------------------------------------------------------------
-# TIME
-# ------------------------------------------------------------
 
 def bd_now():
     return datetime.now(timezone.utc).astimezone(BD_TZ)
@@ -50,19 +44,12 @@ def parse_datetime(value):
         return None
 
 
-# ------------------------------------------------------------
-# STATE
-# ------------------------------------------------------------
-
 def load_state(path=STATE_FILE):
     try:
         with open(path, "r", encoding="utf-8") as file:
             state = json.load(file)
 
-        if not isinstance(state, dict):
-            return {}
-
-        return state
+        return state if isinstance(state, dict) else {}
 
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return {}
@@ -83,10 +70,6 @@ def save_state(state, path=STATE_FILE):
     os.replace(temp_path, path)
 
 
-# ------------------------------------------------------------
-# TRADE HELPERS
-# ------------------------------------------------------------
-
 def get_trades(state):
     trades = state.get("trades", [])
 
@@ -102,10 +85,8 @@ def get_trades(state):
 def get_value(trade, *keys, default=None):
     for key in keys:
         value = trade.get(key)
-
         if value is not None:
             return value
-
     return default
 
 
@@ -124,10 +105,14 @@ def trade_status(trade):
     if status in ("ACTIVE", "OPEN", "RUNNING"):
         return "ACTIVE"
 
-    if status in ("TP1", "TP1_HIT", "WIN", "WON", "TARGET_HIT"):
+    if status in (
+        "TP1", "TP1_HIT", "WIN", "WON", "TARGET_HIT"
+    ):
         return "TP1"
 
-    if status in ("SL", "SL_HIT", "LOSS", "LOST", "STOP_LOSS"):
+    if status in (
+        "SL", "SL_HIT", "LOSS", "LOST", "STOP_LOSS"
+    ):
         return "SL"
 
     return "UNKNOWN"
@@ -138,8 +123,7 @@ def trade_pnl(trade):
         trade,
         "realized_pnl",
         "pnl",
-        "profit_loss",
-        default=None
+        "profit_loss"
     )
 
     if stored is not None:
@@ -149,16 +133,11 @@ def trade_pnl(trade):
             pass
 
     entry = get_value(
-        trade,
-        "entry",
-        "entry_reference",
-        "entry_price"
+        trade, "entry", "entry_reference", "entry_price"
     )
 
     exit_price = get_value(
-        trade,
-        "exit_price",
-        "close_price"
+        trade, "exit_price", "close_price"
     )
 
     status = trade_status(trade)
@@ -172,14 +151,11 @@ def trade_pnl(trade):
     try:
         entry = float(entry)
         exit_price = float(exit_price)
+        quantity = float(trade.get("quantity", 1) or 1)
 
         direction = str(
             trade.get("direction", "")
         ).upper()
-
-        quantity = float(
-            trade.get("quantity", 1)
-        )
 
         if direction == "BUY":
             return (exit_price - entry) * quantity
@@ -201,18 +177,12 @@ def trade_date(trade):
         "close_time",
         "result_time"
     )
-
     return parse_datetime(value)
 
 
-# ------------------------------------------------------------
-# DAILY REPORT BUILDER
-# ------------------------------------------------------------
-
 def build_daily_report(state, now=None):
     now = now or bd_now()
-
-    today = now.date()
+    today = now.astimezone(BD_TZ).date()
 
     trades = get_trades(state)
 
@@ -238,8 +208,7 @@ def build_daily_report(state, now=None):
 
             if status == "TP1":
                 tp1_wins.append(trade)
-
-            elif status == "SL":
+            else:
                 sl_losses.append(trade)
 
     decided = len(tp1_wins) + len(sl_losses)
@@ -253,23 +222,26 @@ def build_daily_report(state, now=None):
         trade_pnl(t) for t in closed_today
     )
 
-    floating_pnl = sum(
-        float(
-            get_value(
-                t,
-                "floating_pnl",
-                "unrealized_pnl",
-                default=0
-            ) or 0
-        )
-        for t in active
-    )
+    floating_pnl = 0.0
+
+    for trade in active:
+        try:
+            floating_pnl += float(
+                get_value(
+                    trade,
+                    "floating_pnl",
+                    "unrealized_pnl",
+                    default=0
+                ) or 0
+            )
+        except (ValueError, TypeError):
+            continue
 
     lines = [
         "📊 PK BOT V9 — DAILY REPORT",
         "━━━━━━━━━━━━━━━━━━━━",
         f"📅 Date: {today.strftime('%d-%m-%Y')}",
-        f"🕒 Time: {now.strftime('%I:%M:%S %p')} BDT",
+        f"🕒 Time: {now.astimezone(BD_TZ).strftime('%I:%M:%S %p')} BDT",
         "",
         "📈 TRADE SUMMARY",
         f"Total Trades: {len(trades)}",
@@ -291,28 +263,24 @@ def build_daily_report(state, now=None):
 
     if active:
         for trade in active:
-            lines.append(
-                f"• {trade.get('symbol', 'N/A')} | "
-                f"{trade.get('timeframe', 'N/A')} | "
-                f"{trade.get('direction', 'N/A')}"
-            )
-
-            lines.append(
-                f"  Entry: {get_value(trade, 'entry', 'entry_reference', default='N/A')}"
-            )
-
-            lines.append(
-                f"  SL: {trade.get('sl', 'N/A')} | "
-                f"TP1: {trade.get('tp1', 'N/A')}"
-            )
-
+            lines.extend([
+                (
+                    f"• {trade.get('symbol', 'N/A')} | "
+                    f"{trade.get('timeframe', 'N/A')} | "
+                    f"{trade.get('direction', 'N/A')}"
+                ),
+                (
+                    f"  Entry: {get_value(trade, 'entry', 'entry_reference', default='N/A')}"
+                ),
+                (
+                    f"  SL: {trade.get('sl', 'N/A')} | "
+                    f"TP1: {trade.get('tp1', 'N/A')}"
+                )
+            ])
     else:
         lines.append("No active trades.")
 
-    lines.extend([
-        "",
-        "📋 CLOSED TRADES TODAY"
-    ])
+    lines.extend(["", "📋 CLOSED TRADES TODAY"])
 
     if closed_today:
         for trade in closed_today:
@@ -334,10 +302,6 @@ def build_daily_report(state, now=None):
 
     return "\n".join(lines)
 
-
-# ------------------------------------------------------------
-# TELEGRAM DELIVERY
-# ------------------------------------------------------------
 
 def send_telegram_report(message, token=None, chat_id=None):
     token = token or TELEGRAM_BOT_TOKEN
@@ -361,54 +325,44 @@ def send_telegram_report(message, token=None, chat_id=None):
         request = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json"
-            },
+            headers={"Content-Type": "application/json"},
             method="POST"
         )
 
-        with urllib.request.urlopen(
-            request,
-            timeout=30
-        ) as response:
-
+        with urllib.request.urlopen(request, timeout=30) as response:
             result = json.loads(
                 response.read().decode("utf-8")
             )
 
         return {
             "success": bool(result.get("ok")),
-            "message_id": (
-                result.get("result", {}).get("message_id")
-            ),
+            "message_id": result.get(
+                "result", {}
+            ).get("message_id"),
             "error": result.get("description")
         }
 
     except Exception as exc:
         logger.exception("Daily report delivery failed")
-
         return {
             "success": False,
             "error": str(exc)
         }
 
 
-# ------------------------------------------------------------
-# REPORT SCHEDULER
-# ------------------------------------------------------------
-
 def should_send_daily_report(state, now=None):
     now = now or bd_now()
 
     last_date = (
-        state.get("last_daily_report_date")
-        or state.get("last_report_date")
+        state.get("last_report_date")
+        or state.get("last_daily_report_date")
     )
 
+    # First 5 minutes of Bangladesh day.
     return (
-        now.hour == 0
-        and now.minute < 5
-        and last_date != now.date().isoformat()
+        now.astimezone(BD_TZ).hour == 0
+        and now.astimezone(BD_TZ).minute < 5
+        and last_date != now.astimezone(BD_TZ).date().isoformat()
     )
 
 
@@ -419,7 +373,6 @@ def run_daily_report(
     now=None
 ):
     now = now or bd_now()
-
     state = state if state is not None else load_state()
 
     if not should_send_daily_report(state, now):
@@ -438,10 +391,9 @@ def run_daily_report(
     )
 
     if result["success"]:
-        report_date = now.date().isoformat()
-
-        state["last_daily_report_date"] = report_date
+        report_date = now.astimezone(BD_TZ).date().isoformat()
         state["last_report_date"] = report_date
+        state["last_daily_report_date"] = report_date
 
         return {
             "success": True,
@@ -458,19 +410,13 @@ def run_daily_report(
     }
 
 
-# ------------------------------------------------------------
-# STANDALONE EXECUTION
-# ------------------------------------------------------------
-
 def main():
     state = load_state()
-
     result = run_daily_report(state)
 
     if result["sent"]:
         save_state(state)
         print("Daily report sent successfully.")
-
     else:
         print(
             "Daily report not sent:",
