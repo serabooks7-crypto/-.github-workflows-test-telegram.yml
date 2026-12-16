@@ -1,121 +1,96 @@
-# =========================================================
-# DAILY REPORT INTEGRATION - ROBUST MIDNIGHT DELIVERY
-# =========================================================
 
-def daily_report(state):
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-    now = now_bangladesh()
-    today = now.strftime("%Y-%m-%d")
 
-    # One report per Bangladesh calendar day.
-    if state.get("last_report_date") == today:
-        return
+TZ = ZoneInfo("Asia/Dhaka")
 
-    # GitHub Actions may start late.
-    # Catch up during the first hour after midnight.
-    if now.hour != 0:
-        return
 
-    report_id = "DAILY-" + today
+def build_daily_report(state, now=None):
 
-    # Prevent duplicate report events in the outbox.
-    existing_report = any(
-        item.get("trade_id") == report_id
-        and item.get("event_type") == "DAILY_REPORT"
-        for item in state.get("outbox", [])
-    )
+    if now is None:
+        now = datetime.now(TZ)
 
-    if existing_report:
-        state["last_report_date"] = today
-        save_state(state)
-        return
+    trades = state.get("trades", [])
 
-    report_trades = []
+    total = len(trades)
+    active = 0
+    wins = 0
+    losses = 0
+    ambiguous = 0
+    realized_r = 0.0
 
-    for original in state.get("trades", []):
+    for trade in trades:
 
-        trade = dict(original)
-
-        status = trade.get("status", "").upper()
+        status = str(
+            trade.get("status", "")
+        ).upper()
 
         if status == "ACTIVE":
-            trade["status"] = "ACTIVE"
+            active += 1
 
-        elif status == "TP_HIT":
+        elif status in ("TP1", "TP_HIT"):
 
-            trade["status"] = "TP1"
+            wins += 1
 
-            trade["realized_pnl"] = float(
-                trade.get("realized_r", 0)
+            realized_r += float(
+                trade.get(
+                    "realized_r",
+                    trade.get("realized_pnl", 3.0)
+                )
             )
 
-            trade["tp1"] = trade.get(
-                "tp1",
-                trade.get("tp")
+        elif status in ("SL", "SL_HIT"):
+
+            losses += 1
+
+            realized_r += float(
+                trade.get(
+                    "realized_r",
+                    trade.get("realized_pnl", -1.0)
+                )
             )
 
-        elif status == "SL_HIT":
+        elif status in ("CLOSED", "AMBIGUOUS"):
+            ambiguous += 1
 
-            trade["status"] = "SL"
+    completed = wins + losses
 
-            trade["realized_pnl"] = float(
-                trade.get("realized_r", 0)
-            )
-
-        elif status == "AMBIGUOUS":
-
-            trade["status"] = "CLOSED"
-
-        else:
-            continue
-
-        # Never include TP2 in report data.
-        trade.pop("tp2", None)
-
-        report_trades.append(trade)
-
-    report_state = dict(state)
-    report_state["trades"] = report_trades
-
-    message = build_daily_report(
-        report_state,
-        now=now
+    win_rate = (
+        (wins / completed) * 100
+        if completed > 0
+        else 0.0
     )
 
-    message = message.replace(
-        "Realized PNL:",
-        "Realized R:"
+    report = (
+        "<b>PK BOT V9 - DAILY REPORT</b>\n"
+        "\n"
+        f"Date: {now.strftime('%Y-%m-%d')}\n"
+        f"Time: {now.strftime('%H:%M:%S')} (Bangladesh)\n"
+        "\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "<b>TRADE SUMMARY</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"Total Trades: {total}\n"
+        f"Active Trades: {active}\n"
+        f"TP1 Wins: {wins}\n"
+        f"SL Losses: {losses}\n"
+        f"Ambiguous: {ambiguous}\n"
+        "\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "<b>PERFORMANCE</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"Win Rate: {win_rate:.2f}%\n"
+        f"Total Realized R: {realized_r:+.2f}R\n"
+        "\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "Risk Reward: 1:3\n"
+        "Stop Loss: Confirmed Swing 2+2\n"
+        "Target: TP1 Only\n"
+        "Timezone: Asia/Dhaka\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "\n"
+        "<i>PK BOT V9 - Automated Daily Summary</i>"
     )
 
-    message = message.replace(
-        "Floating PNL: +0.00",
-        "Floating PNL: Not calculated"
-    )
-
-    message = message.replace(
-        "Floating PNL: -0.00",
-        "Floating PNL: Not calculated"
-    )
-
-    message = message.replace(
-        "Total PNL:",
-        "Total Realized R:"
-    )
-
-    queue_event(
-        state,
-        report_id,
-        "DAILY_REPORT",
-        message
-    )
-
-    state["last_report_date"] = today
-
-    save_state(state)
-
-    print(
-        "DAILY REPORT QUEUED:",
-        today,
-        "Bangladesh Time:",
-        now.strftime("%H:%M:%S")
-    )
+    return report
