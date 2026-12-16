@@ -3,6 +3,7 @@ name: PK BOT V9 LIVE
 
 on:
   workflow_dispatch:
+
   schedule:
     - cron: "*/5 * * * *"
 
@@ -38,7 +39,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compile V9 Python files
+      - name: Compile Python files
         run: |
           python -m py_compile pk_v9_config.py
           python -m py_compile pk_v9_indicators.py
