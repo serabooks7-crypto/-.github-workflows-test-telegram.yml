@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-16T22:00:00+00:00"
+      "last_monitor_candle": "2026-12-16T23:00:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -135,7 +135,7 @@
       "rvi_signal": 0.44406588987046436,
       "signal_time": "2026-12-16T22:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "2FBC4D707EA2A7D0",
       "entry": 1351.86999512,
       "sl": 1355.54003906,
@@ -149,12 +149,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-17T04:46:48.389648+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "ETHUSD|30m|2026-12-16T22:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 188,
       "signal_event_id": "3ae917ab3433ea8dbba0",
-      "signal_sent_at": "2026-12-16T22:46:56.805592+00:00"
+      "signal_sent_at": "2026-12-16T22:46:56.805592+00:00",
+      "exit_time": "2026-12-17T05:30:34.482207+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1355.54003906,
+      "runtime": "0d 0h 43m 46s",
+      "last_monitor_candle": "2026-12-16T23:00:00+00:00",
+      "result_message_id": 189,
+      "result_event_id": "9b2a05787f3d78b43eae",
+      "result_sent_at": "2026-12-16T23:30:44.371627+00:00"
     }
   ],
   "seen": [
@@ -306,11 +315,33 @@
       },
       "last_attempt_at": "2026-12-17T04:46:54.798065+06:00",
       "success": true
+    },
+    {
+      "event_id": "9b2a05787f3d78b43eae",
+      "trade_id": "2FBC4D707EA2A7D0",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>2FBC4D707EA2A7D0</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 30m\n\nEntry: 1351.86999512\nSL: 1355.54003906\nTP1: 1340.85986328\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-17T04:46:48.389648+06:00\nExit Time: 2026-12-17T05:30:34.482207+06:00\nRuntime: 0d 0h 43m 46s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 189,
+      "attempts": 1,
+      "created_at": "2026-12-16T23:30:34.482275+00:00",
+      "sent_at": "2026-12-16T23:30:44.371627+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-17T05:30:43.869352+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 260,
+  "scan_count": 280,
   "data_failures": 0,
   "telegram_failures": 0
 }
