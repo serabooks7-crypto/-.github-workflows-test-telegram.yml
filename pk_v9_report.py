@@ -1,429 +1,121 @@
+# =========================================================
+# DAILY REPORT INTEGRATION - ROBUST MIDNIGHT DELIVERY
+# =========================================================
 
-# ============================================================
-# PK BOT V9 — DAILY REPORT
-# Asia/Dhaka | TP1 ONLY | NO TP2
-# Compatible with pk_v9_main.py
-# ============================================================
+def daily_report(state):
 
-import os
-import json
-import logging
-import urllib.request
+    now = now_bangladesh()
+    today = now.strftime("%Y-%m-%d")
 
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+    # One report per Bangladesh calendar day.
+    if state.get("last_report_date") == today:
+        return
 
-BD_TZ = ZoneInfo("Asia/Dhaka")
-STATE_FILE = "pk_v9_state.json"
+    # GitHub Actions may start late.
+    # Catch up during the first hour after midnight.
+    if now.hour != 0:
+        return
 
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+    report_id = "DAILY-" + today
 
-logger = logging.getLogger(__name__)
-
-
-def bd_now():
-    return datetime.now(timezone.utc).astimezone(BD_TZ)
-
-
-def parse_datetime(value):
-    if not value:
-        return None
-
-    try:
-        dt = datetime.fromisoformat(
-            str(value).replace("Z", "+00:00")
-        )
-
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-
-        return dt.astimezone(BD_TZ)
-
-    except (ValueError, TypeError):
-        return None
-
-
-def load_state(path=STATE_FILE):
-    try:
-        with open(path, "r", encoding="utf-8") as file:
-            state = json.load(file)
-
-        return state if isinstance(state, dict) else {}
-
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {}
-
-
-def save_state(state, path=STATE_FILE):
-    temp_path = path + ".tmp"
-
-    with open(temp_path, "w", encoding="utf-8") as file:
-        json.dump(
-            state,
-            file,
-            indent=2,
-            ensure_ascii=False,
-            default=str
-        )
-
-    os.replace(temp_path, path)
-
-
-def get_trades(state):
-    trades = state.get("trades", [])
-
-    if isinstance(trades, dict):
-        return list(trades.values())
-
-    if isinstance(trades, list):
-        return trades
-
-    return []
-
-
-def get_value(trade, *keys, default=None):
-    for key in keys:
-        value = trade.get(key)
-        if value is not None:
-            return value
-    return default
-
-
-def trade_status(trade):
-    status = str(
-        get_value(
-            trade,
-            "status",
-            "trade_status",
-            "result",
-            "outcome",
-            default=""
-        )
-    ).strip().upper()
-
-    if status in ("ACTIVE", "OPEN", "RUNNING"):
-        return "ACTIVE"
-
-    if status in (
-        "TP1", "TP1_HIT", "WIN", "WON", "TARGET_HIT"
-    ):
-        return "TP1"
-
-    if status in (
-        "SL", "SL_HIT", "LOSS", "LOST", "STOP_LOSS"
-    ):
-        return "SL"
-
-    return "UNKNOWN"
-
-
-def trade_pnl(trade):
-    stored = get_value(
-        trade,
-        "realized_pnl",
-        "pnl",
-        "profit_loss"
+    # Prevent duplicate report events in the outbox.
+    existing_report = any(
+        item.get("trade_id") == report_id
+        and item.get("event_type") == "DAILY_REPORT"
+        for item in state.get("outbox", [])
     )
 
-    if stored is not None:
-        try:
-            return float(stored)
-        except (ValueError, TypeError):
-            pass
+    if existing_report:
+        state["last_report_date"] = today
+        save_state(state)
+        return
 
-    entry = get_value(
-        trade, "entry", "entry_reference", "entry_price"
-    )
+    report_trades = []
 
-    exit_price = get_value(
-        trade, "exit_price", "close_price"
-    )
+    for original in state.get("trades", []):
 
-    status = trade_status(trade)
+        trade = dict(original)
 
-    if exit_price is None and status == "TP1":
-        exit_price = trade.get("tp1")
-
-    if exit_price is None and status == "SL":
-        exit_price = trade.get("sl")
-
-    try:
-        entry = float(entry)
-        exit_price = float(exit_price)
-        quantity = float(trade.get("quantity", 1) or 1)
-
-        direction = str(
-            trade.get("direction", "")
-        ).upper()
-
-        if direction == "BUY":
-            return (exit_price - entry) * quantity
-
-        if direction == "SELL":
-            return (entry - exit_price) * quantity
-
-    except (ValueError, TypeError):
-        pass
-
-    return 0.0
-
-
-def trade_date(trade):
-    value = get_value(
-        trade,
-        "closed_at",
-        "exit_time",
-        "close_time",
-        "result_time"
-    )
-    return parse_datetime(value)
-
-
-def build_daily_report(state, now=None):
-    now = now or bd_now()
-    today = now.astimezone(BD_TZ).date()
-
-    trades = get_trades(state)
-
-    active = []
-    closed_today = []
-    tp1_wins = []
-    sl_losses = []
-
-    for trade in trades:
-        status = trade_status(trade)
+        status = trade.get("status", "").upper()
 
         if status == "ACTIVE":
-            active.append(trade)
-            continue
+            trade["status"] = "ACTIVE"
 
-        if status not in ("TP1", "SL"):
-            continue
+        elif status == "TP_HIT":
 
-        closed_at = trade_date(trade)
+            trade["status"] = "TP1"
 
-        if closed_at and closed_at.date() == today:
-            closed_today.append(trade)
-
-            if status == "TP1":
-                tp1_wins.append(trade)
-            else:
-                sl_losses.append(trade)
-
-    decided = len(tp1_wins) + len(sl_losses)
-
-    win_rate = (
-        len(tp1_wins) / decided * 100
-        if decided else 0.0
-    )
-
-    realized_pnl = sum(
-        trade_pnl(t) for t in closed_today
-    )
-
-    floating_pnl = 0.0
-
-    for trade in active:
-        try:
-            floating_pnl += float(
-                get_value(
-                    trade,
-                    "floating_pnl",
-                    "unrealized_pnl",
-                    default=0
-                ) or 0
-            )
-        except (ValueError, TypeError):
-            continue
-
-    lines = [
-        "📊 PK BOT V9 — DAILY REPORT",
-        "━━━━━━━━━━━━━━━━━━━━",
-        f"📅 Date: {today.strftime('%d-%m-%Y')}",
-        f"🕒 Time: {now.astimezone(BD_TZ).strftime('%I:%M:%S %p')} BDT",
-        "",
-        "📈 TRADE SUMMARY",
-        f"Total Trades: {len(trades)}",
-        f"Active Trades: {len(active)}",
-        f"Closed Today: {len(closed_today)}",
-        "",
-        "🎯 TP1 / SL RESULTS",
-        f"TP1 Wins: {len(tp1_wins)}",
-        f"SL Losses: {len(sl_losses)}",
-        f"Win Rate: {win_rate:.2f}%",
-        "",
-        "💰 PNL SUMMARY",
-        f"Realized PNL: {realized_pnl:+,.5f}",
-        f"Floating PNL: {floating_pnl:+,.5f}",
-        f"Total PNL: {realized_pnl + floating_pnl:+,.5f}",
-        "",
-        "📂 ACTIVE TRADES",
-    ]
-
-    if active:
-        for trade in active:
-            lines.extend([
-                (
-                    f"• {trade.get('symbol', 'N/A')} | "
-                    f"{trade.get('timeframe', 'N/A')} | "
-                    f"{trade.get('direction', 'N/A')}"
-                ),
-                (
-                    f"  Entry: {get_value(trade, 'entry', 'entry_reference', default='N/A')}"
-                ),
-                (
-                    f"  SL: {trade.get('sl', 'N/A')} | "
-                    f"TP1: {trade.get('tp1', 'N/A')}"
-                )
-            ])
-    else:
-        lines.append("No active trades.")
-
-    lines.extend(["", "📋 CLOSED TRADES TODAY"])
-
-    if closed_today:
-        for trade in closed_today:
-            lines.append(
-                f"• {trade.get('symbol', 'N/A')} | "
-                f"{trade.get('direction', 'N/A')} | "
-                f"{trade_status(trade)} | "
-                f"PNL: {trade_pnl(trade):+,.5f}"
-            )
-    else:
-        lines.append("No closed trades today.")
-
-    lines.extend([
-        "",
-        "━━━━━━━━━━━━━━━━━━━━",
-        "PK BOT V9 | Automated Report",
-        "Timezone: Asia/Dhaka (UTC+6)"
-    ])
-
-    return "\n".join(lines)
-
-
-def send_telegram_report(message, token=None, chat_id=None):
-    token = token or TELEGRAM_BOT_TOKEN
-    chat_id = chat_id or TELEGRAM_CHAT_ID
-
-    if not token or not chat_id:
-        return {
-            "success": False,
-            "error": "Telegram credentials missing"
-        }
-
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-
-    payload = {
-        "chat_id": chat_id,
-        "text": message,
-        "disable_web_page_preview": True
-    }
-
-    try:
-        request = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
-
-        with urllib.request.urlopen(request, timeout=30) as response:
-            result = json.loads(
-                response.read().decode("utf-8")
+            trade["realized_pnl"] = float(
+                trade.get("realized_r", 0)
             )
 
-        return {
-            "success": bool(result.get("ok")),
-            "message_id": result.get(
-                "result", {}
-            ).get("message_id"),
-            "error": result.get("description")
-        }
+            trade["tp1"] = trade.get(
+                "tp1",
+                trade.get("tp")
+            )
 
-    except Exception as exc:
-        logger.exception("Daily report delivery failed")
-        return {
-            "success": False,
-            "error": str(exc)
-        }
+        elif status == "SL_HIT":
 
+            trade["status"] = "SL"
 
-def should_send_daily_report(state, now=None):
-    now = now or bd_now()
+            trade["realized_pnl"] = float(
+                trade.get("realized_r", 0)
+            )
 
-    last_date = (
-        state.get("last_report_date")
-        or state.get("last_daily_report_date")
+        elif status == "AMBIGUOUS":
+
+            trade["status"] = "CLOSED"
+
+        else:
+            continue
+
+        # Never include TP2 in report data.
+        trade.pop("tp2", None)
+
+        report_trades.append(trade)
+
+    report_state = dict(state)
+    report_state["trades"] = report_trades
+
+    message = build_daily_report(
+        report_state,
+        now=now
     )
 
-    # First 5 minutes of Bangladesh day.
-    return (
-        now.astimezone(BD_TZ).hour == 0
-        and now.astimezone(BD_TZ).minute < 5
-        and last_date != now.astimezone(BD_TZ).date().isoformat()
+    message = message.replace(
+        "Realized PNL:",
+        "Realized R:"
     )
 
-
-def run_daily_report(
-    state=None,
-    token=None,
-    chat_id=None,
-    now=None
-):
-    now = now or bd_now()
-    state = state if state is not None else load_state()
-
-    if not should_send_daily_report(state, now):
-        return {
-            "success": False,
-            "sent": False,
-            "reason": "Not scheduled or already sent"
-        }
-
-    message = build_daily_report(state, now)
-
-    result = send_telegram_report(
-        message,
-        token=token,
-        chat_id=chat_id
+    message = message.replace(
+        "Floating PNL: +0.00",
+        "Floating PNL: Not calculated"
     )
 
-    if result["success"]:
-        report_date = now.astimezone(BD_TZ).date().isoformat()
-        state["last_report_date"] = report_date
-        state["last_daily_report_date"] = report_date
+    message = message.replace(
+        "Floating PNL: -0.00",
+        "Floating PNL: Not calculated"
+    )
 
-        return {
-            "success": True,
-            "sent": True,
-            "report": message,
-            "telegram": result
-        }
+    message = message.replace(
+        "Total PNL:",
+        "Total Realized R:"
+    )
 
-    return {
-        "success": False,
-        "sent": False,
-        "report": message,
-        "telegram": result
-    }
+    queue_event(
+        state,
+        report_id,
+        "DAILY_REPORT",
+        message
+    )
 
+    state["last_report_date"] = today
 
-def main():
-    state = load_state()
-    result = run_daily_report(state)
+    save_state(state)
 
-    if result["sent"]:
-        save_state(state)
-        print("Daily report sent successfully.")
-    else:
-        print(
-            "Daily report not sent:",
-            result.get("reason")
-            or result.get("telegram", {}).get("error")
-        )
-
-
-if __name__ == "__main__":
-    main()
+    print(
+        "DAILY REPORT QUEUED:",
+        today,
+        "Bangladesh Time:",
+        now.strftime("%H:%M:%S")
+    )
