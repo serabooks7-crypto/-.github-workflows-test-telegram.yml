@@ -1,229 +1,412 @@
 
 # ============================================================
 # PK BOT V9 — TRADE MONITOR
-# SL / TP1 ONLY | NO TP2
+# CLOSED CANDLE MONITORING
+# TP1 ONLY | NO TP2
+# RESULT DELIVERY RETRY
 # ============================================================
 
 import logging
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
-from pk_v9_telegram import send_telegram_message
+BD_TZ = ZoneInfo("Asia/Dhaka")
 
 logger = logging.getLogger(__name__)
+
+# ------------------------------------------------------------
+# HELPERS
+# ------------------------------------------------------------
+
+def bd_now():
+    return datetime.now(timezone.utc).astimezone(BD_TZ)
 
 
 def valid_price(value):
     try:
-        value = float(value)
-        return value > 0 and value < float("inf")
+        price = float(value)
+        return price > 0
     except (TypeError, ValueError):
         return False
 
 
-def get_entry(trade):
-    return trade.get("entry", trade.get("entry_reference"))
+def trade_direction(trade):
+    return str(trade.get("direction", "")).upper()
 
+
+def trade_entry(trade):
+    return float(
+        trade.get(
+            "entry",
+            trade.get("entry_reference", trade.get("entry_price"))
+        )
+    )
+
+
+def trade_sl(trade):
+    return float(trade["sl"])
+
+
+def trade_tp1(trade):
+    return float(trade["tp1"])
+
+
+def trade_status(trade):
+    return str(trade.get("status", "")).upper()
+
+
+def get_quantity(trade):
+    try:
+        return float(trade.get("quantity", 1))
+    except (ValueError, TypeError):
+        return 1.0
+
+
+# ------------------------------------------------------------
+# PNL CALCULATION
+# ------------------------------------------------------------
+
+def calculate_pnl(trade, exit_price):
+
+    entry = trade_entry(trade)
+    direction = trade_direction(trade)
+    quantity = get_quantity(trade)
+
+    if direction == "BUY":
+        return (exit_price - entry) * quantity
+
+    if direction == "SELL":
+        return (entry - exit_price) * quantity
+
+    return 0.0
+
+
+def calculate_floating_pnl(trade, current_price):
+
+    entry = trade_entry(trade)
+    direction = trade_direction(trade)
+    quantity = get_quantity(trade)
+
+    if direction == "BUY":
+        return (current_price - entry) * quantity
+
+    if direction == "SELL":
+        return (entry - current_price) * quantity
+
+    return 0.0
+
+
+# ------------------------------------------------------------
+# TELEGRAM RESULT DELIVERY
+# ------------------------------------------------------------
 
 def format_trade_result(trade, status, exit_price):
-    entry = float(get_entry(trade))
-    exit_price = float(exit_price)
 
-    direction = str(trade.get("direction", "")).upper()
+    symbol = trade.get("symbol", "N/A")
+    timeframe = trade.get("timeframe", "N/A")
+    direction = trade_direction(trade)
 
-    pnl = (
-        exit_price - entry
-        if direction == "BUY"
-        else entry - exit_price
+    entry = trade_entry(trade)
+    sl = trade_sl(trade)
+    tp1 = trade_tp1(trade)
+
+    pnl = calculate_pnl(trade, exit_price)
+
+    result_name = (
+        "TP1 HIT"
+        if status == "TP1_HIT"
+        else "SL HIT"
     )
 
-    percentage = pnl / entry * 100 if entry else 0
+    lines = [
+        "📊 PK BOT V9 — TRADE RESULT",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"Market: {symbol}",
+        f"Timeframe: {timeframe}",
+        f"Direction: {direction}",
+        "",
+        f"Result: {result_name}",
+        f"Entry: {entry:.6f}",
+        f"Exit: {exit_price:.6f}",
+        f"SL: {sl:.6f}",
+        f"TP1: {tp1:.6f}",
+        "",
+        f"Realized PNL: {pnl:+.6f}",
+        f"Closed: {bd_now().strftime('%d-%m-%Y %I:%M:%S %p')} BDT",
+        "━━━━━━━━━━━━━━━━━━━━",
+    ]
 
-    emoji = "✅" if status == "TP1_HIT" else "❌"
+    return "\n".join(lines)
 
-    return (
-        f"{emoji} <b>PK BOT V9 — TRADE CLOSED</b>\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"📊 Market: {trade.get('symbol', 'UNKNOWN')}\n"
-        f"⏱ Timeframe: {trade.get('timeframe', 'UNKNOWN')}\n"
-        f"📌 Direction: {direction}\n"
-        f"📍 Entry: {entry:.8f}\n"
-        f"🏁 Exit: {exit_price:.8f}\n"
-        f"📈 PNL: {pnl:+.8f}\n"
-        f"📊 PNL %: {percentage:+.2f}%\n"
-        f"📋 Result: {status}\n"
-        f"━━━━━━━━━━━━━━━━━━"
-    )
 
+def send_result_notification(trade):
+
+    if trade.get("result_notification_sent") is True:
+        return True
+
+    try:
+
+        from pk_v9_telegram import send_telegram_message
+
+        message = format_trade_result(
+            trade,
+            trade["status"],
+            float(trade["exit_price"])
+        )
+
+        result = send_telegram_message(message)
+
+        # The Telegram module's contract is Boolean.
+        # Only literal True confirms delivery.
+
+        if result is True:
+
+            trade["result_notification_sent"] = True
+            trade["result_notification_time"] = (
+                bd_now().isoformat()
+            )
+
+            logger.info(
+                "RESULT MESSAGE SENT: %s",
+                trade.get("symbol")
+            )
+
+            return True
+
+        logger.error(
+            "RESULT MESSAGE DELIVERY FAILED: %s",
+            trade.get("symbol")
+        )
+
+        trade["result_notification_sent"] = False
+
+        return False
+
+    except Exception:
+
+        logger.exception("RESULT NOTIFICATION ERROR")
+
+        trade["result_notification_sent"] = False
+
+        return False
+
+
+# ------------------------------------------------------------
+# CLOSE TRADE
+# ------------------------------------------------------------
 
 def close_trade(trade, status, exit_price):
-    if trade.get("status") != "ACTIVE":
-        return trade
+
+    if trade_status(trade) != "ACTIVE":
+        return trade.copy()
+
+    if status not in ("TP1_HIT", "SL_HIT"):
+        raise ValueError("Invalid trade closing status")
+
+    if not valid_price(exit_price):
+        raise ValueError("Invalid exit price")
 
     result = trade.copy()
 
-    now = datetime.now(timezone.utc).isoformat()
+    exit_price = float(exit_price)
 
     result.update({
         "status": status,
-        "exit_price": float(exit_price),
+        "exit_price": exit_price,
         "exit_reason": status,
-        "closed_at": now,
-        "exit_time": now,
-        "realized_pnl": (
-            float(exit_price) - float(get_entry(trade))
-            if str(trade.get("direction")).upper() == "BUY"
-            else float(get_entry(trade)) - float(exit_price)
+        "closed_at": bd_now().isoformat(),
+        "realized_pnl": calculate_pnl(
+            trade,
+            exit_price
         ),
+        "floating_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+        "result_notification_sent": False,
     })
 
     result.pop("tp2", None)
+    result.pop("tp", None)
 
-    try:
-        message = format_trade_result(
-            result,
-            status,
-            exit_price
-        )
+    # Attempt delivery immediately.
+    # If unsuccessful, the main scanner will retry.
 
-        result["result_notification_sent"] = (
-            send_telegram_message(message)
-        )
-
-    except Exception:
-        logger.exception("Trade result notification failed")
-        result["result_notification_sent"] = False
+    send_result_notification(result)
 
     return result
 
 
-def monitor_trade(trade, candle):
-    """
-    candle may be:
-      - dict containing High and Low
-      - dict containing high and low
-      - a single numeric current price (backward compatibility)
+# ------------------------------------------------------------
+# SINGLE TRADE MONITOR
+# ------------------------------------------------------------
 
-    Candle High/Low are preferred for accurate hit detection.
-    """
+def monitor_trade(trade, current_price):
 
-    if not isinstance(trade, dict):
+    if trade_status(trade) != "ACTIVE":
         return trade
 
-    if trade.get("status") != "ACTIVE":
+    if not valid_price(current_price):
         return trade
 
-    direction = str(
-        trade.get("direction", "")
-    ).upper()
+    current_price = float(current_price)
+
+    entry = trade_entry(trade)
+    sl = trade_sl(trade)
+    tp1 = trade_tp1(trade)
+
+    direction = trade_direction(trade)
 
     if direction not in ("BUY", "SELL"):
+        logger.error("INVALID DIRECTION")
         return trade
-
-    entry = get_entry(trade)
-    sl = trade.get("sl")
-    tp1 = trade.get("tp1")
-
-    if not all(valid_price(v) for v in (entry, sl, tp1)):
-        return trade
-
-    entry = float(entry)
-    sl = float(sl)
-    tp1 = float(tp1)
-
-    if direction == "BUY" and not sl < entry < tp1:
-        return trade
-
-    if direction == "SELL" and not tp1 < entry < sl:
-        return trade
-
-    if isinstance(candle, dict):
-        high = candle.get("High", candle.get("high"))
-        low = candle.get("Low", candle.get("low"))
-        close = candle.get("Close", candle.get("close"))
-
-        if not valid_price(high) or not valid_price(low):
-            return trade
-
-        high = float(high)
-        low = float(low)
-
-        if high < low:
-            return trade
-
-        current_price = (
-            float(close)
-            if valid_price(close)
-            else (high + low) / 2
-        )
-
-    elif valid_price(candle):
-        current_price = float(candle)
-        high = current_price
-        low = current_price
-
-    else:
-        return trade
-
-    if direction == "BUY":
-        sl_hit = low <= sl
-        tp_hit = high >= tp1
-    else:
-        sl_hit = high >= sl
-        tp_hit = low <= tp1
-
-    # Conservative rule when both levels occur in one candle.
-    if sl_hit:
-        return close_trade(trade, "SL_HIT", sl)
-
-    if tp_hit:
-        return close_trade(trade, "TP1_HIT", tp1)
 
     result = trade.copy()
 
-    result["current_price"] = current_price
+    # --------------------------------------------------------
+    # BUY
+    # --------------------------------------------------------
 
     if direction == "BUY":
-        pnl = current_price - entry
-    else:
-        pnl = entry - current_price
 
-    result["unrealized_pnl"] = pnl
-    result["floating_pnl"] = pnl
-    result["unrealized_pnl_percent"] = (
-        pnl / entry * 100
+        sl_hit = current_price <= sl
+        tp1_hit = current_price >= tp1
+
+    # --------------------------------------------------------
+    # SELL
+    # --------------------------------------------------------
+
+    else:
+
+        sl_hit = current_price >= sl
+        tp1_hit = current_price <= tp1
+
+    if sl_hit:
+
+        return close_trade(
+            result,
+            "SL_HIT",
+            sl
+        )
+
+    if tp1_hit:
+
+        return close_trade(
+            result,
+            "TP1_HIT",
+            tp1
+        )
+
+    # --------------------------------------------------------
+    # ACTIVE TRADE UPDATE
+    # --------------------------------------------------------
+
+    floating = calculate_floating_pnl(
+        result,
+        current_price
     )
 
-    result.pop("tp2", None)
+    result.update({
+        "current_price": current_price,
+        "floating_pnl": floating,
+        "unrealized_pnl": floating,
+        "unrealized_pnl_percent": (
+            floating / entry * 100
+        ),
+        "last_monitor_update": bd_now().isoformat(),
+    })
 
     return result
 
 
-def monitor_active_trades(trades, market_candles):
+# ------------------------------------------------------------
+# CLOSED TRADE NOTIFICATION RETRY
+# ------------------------------------------------------------
+
+def retry_pending_notifications(trades):
+
     updated = []
 
-    if not isinstance(trades, list):
-        return updated
-
     for trade in trades:
+
         if not isinstance(trade, dict):
             continue
 
-        symbol = trade.get("symbol")
+        status = trade_status(trade)
 
-        candle = market_candles.get(symbol)
+        if (
+            status in ("TP1_HIT", "SL_HIT")
+            and trade.get("result_notification_sent") is not True
+        ):
 
-        if candle is None:
-            updated.append(trade)
-            continue
+            send_result_notification(trade)
 
-        updated.append(
-            monitor_trade(trade, candle)
-        )
+        updated.append(trade)
 
     return updated
 
 
-# Compatibility aliases
-check_trade = monitor_trade
-monitor_trades = monitor_active_trades
-update_active_trade = monitor_trade
+# ------------------------------------------------------------
+# ACTIVE TRADE COLLECTION MONITOR
+# ------------------------------------------------------------
+
+def monitor_active_trades(trades, market_prices):
+
+    updated = []
+
+    for trade in trades:
+
+        if not isinstance(trade, dict):
+            continue
+
+        if trade_status(trade) != "ACTIVE":
+            updated.append(trade)
+            continue
+
+        symbol = trade.get("symbol")
+
+        current_price = market_prices.get(symbol)
+
+        if not valid_price(current_price):
+            updated.append(trade)
+            continue
+
+        result = monitor_trade(
+            trade,
+            current_price
+        )
+
+        updated.append(result)
+
+    return retry_pending_notifications(updated)
+
+
+# ------------------------------------------------------------
+# MAIN SCANNER COMPATIBILITY
+# ------------------------------------------------------------
+
+def monitor_trades(trades, market_prices):
+
+    return monitor_active_trades(
+        trades,
+        market_prices
+    )
+
+
+def update_active_trade(trade, current_price):
+
+    return monitor_trade(
+        trade,
+        current_price
+    )
+
+
+def check_trade(trade, current_price):
+
+    return monitor_trade(
+        trade,
+        current_price
+    )
+
+
+# ------------------------------------------------------------
+# END
+# ------------------------------------------------------------
