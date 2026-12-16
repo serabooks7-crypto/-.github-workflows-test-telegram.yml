@@ -1,86 +1,69 @@
 
-import json
+# ============================================================
+# PK BOT V9 — SIGNAL ONLY MAIN
+# 20 MARKETS | 6 TIMEFRAMES | 5-MINUTE SCAN
+# ============================================================
+
 import os
+import json
+import logging
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import pandas as pd
 import yfinance as yf
 
-from pk_v9_indicators import calculate_rvi
-from pk_v9_telegram import send_signal
-from pk_v9_chart import create_chart
-from pk_v9_config import TIMEFRAMES
+from pk_v9_config import (
+    BOT_NAME,
+    TIMEZONE,
+    MARKETS,
+    TIMEFRAME_PRIORITY,
+    DATA_PERIOD,
+    DATA_PERIOD_DAILY,
+    MAX_DATA_AGE_MINUTES,
+    CRYPTO_MARKETS,
+    STATE_FILE,
+    ENABLE_CHARTS,
+)
 
+from pk_v9_indicators import calculate_all_indicators
+from pk_v9_signal_engine import generate_signal
+from pk_v9_telegram import send_signal_with_chart
 
-BOT_NAME = "PK BOT V9"
-STATE_FILE = "pk_v9_state.json"
-BD_TZ = "Asia/Dhaka"
+# ------------------------------------------------------------
+# GLOBAL SETTINGS
+# ------------------------------------------------------------
 
-# RVI SIGNAL LINE ZONES
-BUY_LOW = -0.750
-BUY_HIGH = -0.350
-SELL_LOW = 0.350
-SELL_HIGH = 0.750
+BD_TZ = ZoneInfo(TIMEZONE)
 
-# SWING SETTINGS
-SWING_LEFT = 3
-SWING_RIGHT = 3
-SWING_LOOKBACK = 100
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s"
+)
 
-# RISK REWARD
-RISK_REWARD = 3.0
+logger = logging.getLogger(BOT_NAME)
 
-TICKERS = {
-    "XAUUSD": "GC=F",
-    "XAGUSD": "SI=F",
-    "USTEC": "NQ=F",
-    "DXY": "DX-Y.NYB",
-    "USOIL": "CL=F",
-    "US10": "^TNX",
-    "BTCUSD": "BTC-USD",
-    "ETHUSD": "ETH-USD",
-    "EURUSD": "EURUSD=X",
-    "SP500": "^GSPC",
+RESAMPLE_RULES = {
+    "15m": None,
+    "30m": "30min",
+    "1h": "1h",
+    "2h": "2h",
+    "4h": "4h",
 }
 
-
-# =====================================================
-# TIMEZONE
-# =====================================================
-
-def normalize_timezone(data):
-    if data is None or data.empty:
-        return data
-
-    result = data.copy()
-
-    if not isinstance(result.index, pd.DatetimeIndex):
-        result.index = pd.to_datetime(result.index)
-
-    if result.index.tz is None:
-        # Yahoo intraday data normally carries timezone.
-        # Naive timestamps are treated as UTC.
-        result.index = result.index.tz_localize("UTC")
-
-    result.index = result.index.tz_convert(BD_TZ)
-
-    result = result[~result.index.duplicated(keep="last")]
-    result = result.sort_index()
-
-    return result
-
-
-# =====================================================
+# ------------------------------------------------------------
 # STATE MANAGEMENT
-# =====================================================
+# ------------------------------------------------------------
 
 def load_state():
     try:
-        with open(STATE_FILE, "r") as file:
+        with open(STATE_FILE, "r", encoding="utf-8") as file:
             state = json.load(file)
 
-            if not isinstance(state, dict):
-                state = {}
+        if not isinstance(state, dict):
+            state = {}
 
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
         state = {}
 
     if not isinstance(state.get("seen"), list):
@@ -95,17 +78,79 @@ def load_state():
 def save_state(state):
     temp_file = STATE_FILE + ".tmp"
 
-    with open(temp_file, "w") as file:
-        json.dump(state, file, indent=2)
+    with open(temp_file, "w", encoding="utf-8") as file:
+        json.dump(state, file, indent=2, default=str)
 
     os.replace(temp_file, STATE_FILE)
 
 
-# =====================================================
-# DATA DOWNLOAD
-# =====================================================
+def make_duplicate_key(signal):
+    event_id = signal.get("crossover_event_id")
 
-def download_data(ticker, interval="15m", period="60d"):
+    if event_id:
+        return str(event_id)
+
+    # Compatibility fallback for older engine output.
+    return "|".join([
+        str(signal.get("symbol", "")),
+        str(signal.get("timeframe", "")),
+        str(signal.get("signal_time", "")),
+        str(signal.get("direction", "")),
+        str(signal.get("crossover_event", "RVI_CROSS")),
+    ])
+
+
+# ------------------------------------------------------------
+# TIMEZONE AND DATA NORMALIZATION
+# ------------------------------------------------------------
+
+def normalize_data(data):
+    if data is None or data.empty:
+        return None
+
+    df = data.copy()
+
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+
+    df.columns = [str(col).strip().capitalize() for col in df.columns]
+
+    required = ["Open", "High", "Low", "Close"]
+
+    if not all(col in df.columns for col in required):
+        logger.warning("Missing OHLC columns")
+        return None
+
+    df = df[required].copy()
+
+    for col in required:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    df = df.replace([float("inf"), float("-inf")], pd.NA)
+    df = df.dropna(subset=required)
+
+    if not isinstance(df.index, pd.DatetimeIndex):
+        df.index = pd.to_datetime(df.index)
+
+    if df.index.tz is None:
+        df.index = df.index.tz_localize("UTC")
+
+    df.index = df.index.tz_convert(BD_TZ)
+
+    df = df[~df.index.duplicated(keep="last")]
+    df = df.sort_index()
+
+    if df.empty:
+        return None
+
+    return df
+
+
+# ------------------------------------------------------------
+# YAHOO FINANCE DATA DOWNLOAD
+# ------------------------------------------------------------
+
+def download_data(ticker, interval, period):
     try:
         data = yf.download(
             ticker,
@@ -113,70 +158,127 @@ def download_data(ticker, interval="15m", period="60d"):
             period=period,
             auto_adjust=False,
             progress=False,
-            threads=False
+            threads=False,
+            prepost=False,
         )
 
-        if data is None or data.empty:
-            print("NO DATA:", ticker, interval)
-            return None
+        return normalize_data(data)
 
-        if isinstance(data.columns, pd.MultiIndex):
-            data.columns = data.columns.get_level_values(0)
-
-        data.columns = [
-            str(column).lower()
-            for column in data.columns
-        ]
-
-        required = ["open", "high", "low", "close"]
-
-        if not all(column in data.columns for column in required):
-            print("MISSING COLUMNS:", ticker, data.columns)
-            return None
-
-        result = data[required].dropna()
-        result = normalize_timezone(result)
-
-        print(
-            "DATA OK:",
+    except Exception:
+        logger.exception(
+            "DATA DOWNLOAD ERROR | %s | %s",
             ticker,
-            interval,
-            "Candles:",
-            len(result),
-            "| TIMEZONE: Asia/Dhaka"
+            interval
         )
-
-        return result
-
-    except Exception as error:
-        print("DOWNLOAD ERROR:", ticker, error)
         return None
 
 
-# =====================================================
-# TIMEFRAME BUILDING - BANGLADESH TIME
-# =====================================================
+# ------------------------------------------------------------
+# CLOSED CANDLE FILTER
+# ------------------------------------------------------------
 
-def build_timeframes(ticker):
-    base = download_data(ticker, "15m", "60d")
+def remove_unclosed_candles(df, timeframe, now):
+    if df is None or df.empty:
+        return None
 
-    if base is None or len(base) < 100:
-        print("INSUFFICIENT BASE DATA:", ticker)
-        return {}
+    result = df.copy()
 
-    frames = {"15m": base}
-
-    # Yahoo 15m timestamps are treated as candle opening times.
-    # All resampling boundaries use Bangladesh local midnight.
-    resample_rules = {
-        "30m": "30min",
-        "1h": "1h",
-        "2h": "2h",
-        "4h": "4h",
-        "1d": "1D"
+    durations = {
+        "15m": timedelta(minutes=15),
+        "30m": timedelta(minutes=30),
+        "1h": timedelta(hours=1),
+        "2h": timedelta(hours=2),
+        "4h": timedelta(hours=4),
+        "1d": timedelta(days=1),
     }
 
-    for timeframe, rule in resample_rules.items():
+    duration = durations[timeframe]
+
+    # Yahoo intraday timestamps represent candle opening time.
+    # Daily data: discard the latest row conservatively.
+    if timeframe == "1d":
+        if len(result) < 2:
+            return None
+        result = result.iloc[:-1].copy()
+
+    else:
+        candle_close_times = result.index + duration
+        result = result.loc[candle_close_times <= now].copy()
+
+    if result.empty:
+        return None
+
+    # Reject stale data.
+    max_age = MAX_DATA_AGE_MINUTES.get(timeframe)
+
+    if max_age is not None:
+        last_close_time = result.index[-1] + duration
+        age_minutes = (now - last_close_time).total_seconds() / 60
+
+        if age_minutes > max_age:
+            logger.warning(
+                "STALE DATA BLOCKED | %s | %s | Age %.1f minutes",
+                timeframe,
+                result.index[-1],
+                age_minutes
+            )
+            return None
+
+    return result
+
+
+# ------------------------------------------------------------
+# TIMEFRAME BUILDER
+# ------------------------------------------------------------
+
+def build_timeframes(ticker, now):
+    frames = {}
+
+    # Daily candles are downloaded independently.
+    daily = download_data(
+        ticker,
+        interval="1d",
+        period=DATA_PERIOD_DAILY
+    )
+
+    if daily is not None:
+        daily = remove_unclosed_candles(
+            daily,
+            "1d",
+            now
+        )
+
+        if daily is not None and len(daily) >= 30:
+            frames["1d"] = daily
+
+    # Intraday base data.
+    base = download_data(
+        ticker,
+        interval="15m",
+        period=DATA_PERIOD
+    )
+
+    if base is None or len(base) < 100:
+        logger.warning("INSUFFICIENT 15M DATA | %s", ticker)
+        return frames
+
+    # Keep only fully closed 15-minute candles.
+    base = remove_unclosed_candles(
+        base,
+        "15m",
+        now
+    )
+
+    if base is None or len(base) < 30:
+        return frames
+
+    frames["15m"] = base
+
+    # Build higher intraday timeframes.
+    for timeframe, rule in RESAMPLE_RULES.items():
+        if rule is None:
+            continue
+
         try:
             aggregated = base.resample(
                 rule,
@@ -184,405 +286,205 @@ def build_timeframes(ticker):
                 label="right",
                 closed="left"
             ).agg({
-                "open": "first",
-                "high": "max",
-                "low": "min",
-                "close": "last"
+                "Open": "first",
+                "High": "max",
+                "Low": "min",
+                "Close": "last",
             }).dropna()
 
-            frames[timeframe] = aggregated
-
-            print(
-                "TIMEFRAME BUILT:",
-                ticker,
+            aggregated = remove_unclosed_candles(
+                aggregated,
                 timeframe,
-                "| Candles:",
-                len(aggregated),
-                "| TZ: BST"
+                now
             )
 
-        except Exception as error:
-            print(
-                "RESAMPLE ERROR:",
+            if aggregated is not None and len(aggregated) >= 30:
+                frames[timeframe] = aggregated
+
+        except Exception:
+            logger.exception(
+                "TIMEFRAME BUILD ERROR | %s | %s",
                 ticker,
-                timeframe,
-                str(error)
+                timeframe
             )
 
     return frames
 
 
-# =====================================================
-# CONFIRMED SWING DETECTION
-# =====================================================
+# ------------------------------------------------------------
+# WEEKEND FILTER
+# ------------------------------------------------------------
 
-def find_latest_swing(frame, direction, entry=None):
-    if frame is None:
+def market_is_allowed(symbol, now):
+    if symbol in CRYPTO_MARKETS:
+        return True
+
+    # Saturday and Sunday: no new non-crypto signals.
+    if now.weekday() >= 5:
+        return False
+
+    return True
+
+
+# ------------------------------------------------------------
+# CHART GENERATION
+# Visual only. Chart errors never block signal delivery.
+# ------------------------------------------------------------
+
+def create_chart_buffer(frame, signal):
+    if not ENABLE_CHARTS:
         return None
-
-    if len(frame) < SWING_LEFT + SWING_RIGHT + 1:
-        return None
-
-    history = frame.tail(SWING_LOOKBACK)
-
-    highs = history["high"].astype(float).tolist()
-    lows = history["low"].astype(float).tolist()
-
-    total = len(history)
-    start = total - SWING_RIGHT - 1
-
-    for i in range(start, SWING_LEFT - 1, -1):
-        left_start = i - SWING_LEFT
-        left_end = i
-
-        right_start = i + 1
-        right_end = i + SWING_RIGHT + 1
-
-        left_highs = highs[left_start:left_end]
-        right_highs = highs[right_start:right_end]
-
-        left_lows = lows[left_start:left_end]
-        right_lows = lows[right_start:right_end]
-
-        if direction == "BUY":
-            pivot = lows[i]
-
-            is_swing_low = (
-                pivot <= min(left_lows)
-                and pivot <= min(right_lows)
-                and (
-                    pivot < min(left_lows)
-                    or pivot < min(right_lows)
-                )
-            )
-
-            if not is_swing_low:
-                continue
-
-            if entry is not None and pivot >= entry:
-                continue
-
-            print("CONFIRMED SWING LOW:", pivot)
-            return float(pivot)
-
-        elif direction == "SELL":
-            pivot = highs[i]
-
-            is_swing_high = (
-                pivot >= max(left_highs)
-                and pivot >= max(right_highs)
-                and (
-                    pivot > max(left_highs)
-                    or pivot > max(right_highs)
-                )
-            )
-
-            if not is_swing_high:
-                continue
-
-            if entry is not None and pivot <= entry:
-                continue
-
-            print("CONFIRMED SWING HIGH:", pivot)
-            return float(pivot)
-
-    print("NO VALID CONFIRMED SWING:", direction, "| Entry:", entry)
-    return None
-
-
-# =====================================================
-# TRADE LEVEL CALCULATION
-# =====================================================
-
-def calculate_trade_levels(frame, direction):
-    if frame is None or len(frame) < 10:
-        return None
-
-    entry = float(frame["close"].iloc[-1])
-
-    swing = find_latest_swing(frame, direction, entry)
-
-    if swing is None:
-        print("SL REJECTED: NO VALID SWING", direction, "| Entry:", entry)
-        return None
-
-    if direction == "BUY":
-        stop_loss = swing
-
-        if stop_loss >= entry:
-            return None
-
-        risk = entry - stop_loss
-        take_profit = entry + risk * RISK_REWARD
-
-    elif direction == "SELL":
-        stop_loss = swing
-
-        if stop_loss <= entry:
-            return None
-
-        risk = stop_loss - entry
-        take_profit = entry - risk * RISK_REWARD
-
-    else:
-        return None
-
-    if risk <= 0:
-        return None
-
-    print(
-        "TRADE LEVELS CONFIRMED:",
-        direction,
-        "| Entry:", entry,
-        "| SL:", stop_loss,
-        "| TP:", take_profit,
-        "| RR: 1:3"
-    )
-
-    return {
-        "entry": entry,
-        "sl": stop_loss,
-        "tp": take_profit,
-        "risk": risk,
-        "rr": "1:3"
-    }
-
-
-# =====================================================
-# RVI SIGNAL SCANNER
-# =====================================================
-
-def scan_signal(frame, symbol, timeframe):
-    if frame is None or len(frame) < 30:
-        print("INSUFFICIENT CANDLES:", symbol, timeframe)
-        return None
-
-    # Exclude latest potentially unfinished candle.
-    closed = frame.iloc[:-1].copy()
-
-    if len(closed) < 30:
-        return None
-
-    candles = [
-        {
-            "open": float(row.open),
-            "high": float(row.high),
-            "low": float(row.low),
-            "close": float(row.close),
-        }
-        for row in closed.itertuples()
-    ]
 
     try:
-        rvi = calculate_rvi(
-            candles,
-            length=8,
-            signal_length=4
+        from pk_v9_chart import generate_chart_buffer
+
+        return generate_chart_buffer(
+            frame,
+            symbol=signal["symbol"],
+            timeframe=signal["timeframe"],
+            signal=signal
         )
 
-    except Exception as error:
-        print("RVI CALCULATION ERROR:", symbol, timeframe, error)
+    except Exception:
+        logger.exception("CHART GENERATION ERROR")
         return None
 
-    main = rvi["main"]
-    signal = rvi["signal"]
 
-    if len(main) < 2 or len(signal) < 2:
-        return None
+# ------------------------------------------------------------
+# SIGNAL SCAN
+# ------------------------------------------------------------
 
-    previous_main = main[-2]
-    current_main = main[-1]
+def scan_market(symbol, ticker, state, now):
+    if not market_is_allowed(symbol, now):
+        logger.info("WEEKEND MARKET BLOCKED | %s", symbol)
+        return 0
 
-    previous_signal = signal[-2]
-    current_signal = signal[-1]
+    logger.info("SCANNING MARKET | %s | %s", symbol, ticker)
 
-    if any(
-        value is None
-        for value in (
-            previous_main,
-            current_main,
-            previous_signal,
-            current_signal
-        )
-    ):
-        return None
+    frames = build_timeframes(ticker, now)
 
-    previous_main = float(previous_main)
-    current_main = float(current_main)
+    if not frames:
+        logger.warning("NO VALID TIMEFRAMES | %s", symbol)
+        return 0
 
-    previous_signal = float(previous_signal)
-    current_signal = float(current_signal)
-
-    # ZONE CHECK: SIGNAL LINE
-    buy_zone = BUY_LOW <= current_signal <= BUY_HIGH
-    sell_zone = SELL_LOW <= current_signal <= SELL_HIGH
-
-    # CROSSOVER: MAIN AND SIGNAL
-    buy_cross = (
-        previous_main <= previous_signal
-        and current_main > current_signal
-    )
-
-    sell_cross = (
-        previous_main >= previous_signal
-        and current_main < current_signal
-    )
-
-    buy_setup = buy_zone and buy_cross
-    sell_setup = sell_zone and sell_cross
-
-    print(
-        "DIAGNOSTIC:",
-        symbol,
-        timeframe,
-        "| Main:", round(current_main, 5),
-        "| Signal:", round(current_signal, 5),
-        "| BUY Zone:", buy_zone,
-        "| BUY Cross:", buy_cross,
-        "| SELL Zone:", sell_zone,
-        "| SELL Cross:", sell_cross
-    )
-
-    direction = None
-
-    if buy_setup:
-        direction = "BUY"
-    elif sell_setup:
-        direction = "SELL"
-
-    if direction is None:
-        return None
-
-    levels = calculate_trade_levels(closed, direction)
-
-    if levels is None:
-        print("SIGNAL REJECTED: INVALID SWING SL", symbol, timeframe, direction)
-        return None
-
-    signal_time = closed.index[-1].strftime("%Y-%m-%d %H:%M:%S %Z")
-
-    return {
-        "symbol": symbol,
-        "timeframe": timeframe,
-        "direction": direction,
-        "rvi_main": current_main,
-        "rvi_signal": current_signal,
-        "signal_time": signal_time,
-        **levels
-    }
-
-
-# =====================================================
-# MAIN BOT
-# =====================================================
-
-def main():
-    print(BOT_NAME, "STARTED")
-    print("TIMEZONE: BANGLADESH STANDARD TIME (UTC+6)")
-    print("TIMEFRAMES:", TIMEFRAMES)
-
-    print("RVI BUY ZONE:", BUY_LOW, "TO", BUY_HIGH)
-    print("RVI SELL ZONE:", SELL_LOW, "TO", SELL_HIGH)
-
-    print("RVI ZONE SOURCE: SIGNAL LINE")
-    print("CROSSOVER SOURCE: MAIN / SIGNAL")
-    print("SWING: CONFIRMED 3 LEFT / 3 RIGHT")
-    print("RISK REWARD: 1:3")
-    print("DRAWING ENGINE: VISUAL ONLY")
-
-    state = load_state()
     seen = set(state["seen"])
 
-    total = 0
-    errors = 0
+    # Highest timeframe first.
+    for timeframe in TIMEFRAME_PRIORITY:
+        frame = frames.get(timeframe)
 
-    for symbol, ticker in TICKERS.items():
-        print("\n========== SCANNING:", symbol, "==========")
+        if frame is None or len(frame) < 30:
+            continue
 
         try:
-            frames = build_timeframes(ticker)
+            # Add indicators without changing original OHLC.
+            indicator_frame = calculate_all_indicators(frame.copy())
 
-            if not frames:
+            signal = generate_signal(
+                indicator_frame,
+                symbol,
+                timeframe
+            )
+
+            if signal is None:
                 continue
 
-            for timeframe in TIMEFRAMES:
-                frame = frames.get(timeframe)
+            duplicate_key = make_duplicate_key(signal)
 
-                if frame is None:
-                    continue
+            if duplicate_key in seen:
+                logger.info(
+                    "DUPLICATE BLOCKED | %s | %s",
+                    symbol,
+                    timeframe
+                )
+                continue
 
-                result = scan_signal(frame, symbol, timeframe)
+            # Chart is independent of entry and trade calculations.
+            chart_buffer = create_chart_buffer(
+                frame.tail(75).copy(),
+                signal
+            )
 
-                if result is None:
-                    continue
+            # Send chart + signal, or text fallback.
+            sent = send_signal_with_chart(
+                signal,
+                chart_buffer
+            )
 
-                key = "|".join([
-                    result["symbol"],
-                    result["timeframe"],
-                    result["direction"],
-                    result["signal_time"]
-                ])
+            if not sent:
+                logger.error(
+                    "TELEGRAM DELIVERY FAILED | %s | %s",
+                    symbol,
+                    timeframe
+                )
+                continue
 
-                if key in seen:
-                    print("DUPLICATE SKIPPED:", key)
-                    continue
+            state["seen"].append(duplicate_key)
+            state["seen"] = state["seen"][-2000:]
 
-                # Drawing uses the same closed candles,
-                # but cannot modify the signal result.
-                closed_for_chart = frame.iloc[:-1].copy()
+            state["trades"].append(signal)
+            state["trades"] = state["trades"][-2000:]
 
-                chart_path = None
+            save_state(state)
 
-                try:
-                    chart_path = create_chart(
-                        closed_for_chart,
-                        result
-                    )
+            logger.info(
+                "SIGNAL SENT | %s | %s | %s",
+                symbol,
+                timeframe,
+                signal["direction"]
+            )
 
-                    if chart_path:
-                        print("CHART CREATED:", chart_path)
-                    else:
-                        print("CHART NOT CREATED: TEXT FALLBACK")
+            # One new signal maximum per market per scan.
+            return 1
 
-                except Exception as chart_error:
-                    print("DRAWING ENGINE ERROR:", str(chart_error))
+        except Exception:
+            logger.exception(
+                "SIGNAL PROCESSING ERROR | %s | %s",
+                symbol,
+                timeframe
+            )
 
-                try:
-                    sent = send_signal(result, chart_path)
+    logger.info("NO VALID SIGNAL | %s", symbol)
+    return 0
 
-                except Exception as telegram_error:
-                    sent = False
-                    print("TELEGRAM ERROR:", str(telegram_error))
 
-                if sent:
-                    seen.add(key)
-                    state["seen"] = sorted(seen)[-2000:]
-                    save_state(state)
+# ------------------------------------------------------------
+# MAIN
+# ------------------------------------------------------------
 
-                    total += 1
+def main():
+    now = datetime.now(BD_TZ)
 
-                    print(
-                        "TELEGRAM SENT:",
-                        symbol,
-                        timeframe,
-                        result["direction"]
-                    )
+    logger.info("======================================")
+    logger.info("%s STARTED", BOT_NAME)
+    logger.info("BANGLADESH TIME: %s", now.isoformat())
+    logger.info("MARKETS: %s", len(MARKETS))
+    logger.info("TIMEFRAME PRIORITY: %s", TIMEFRAME_PRIORITY)
+    logger.info("======================================")
 
-                else:
-                    print(
-                        "TELEGRAM NOT CONFIRMED:",
-                        symbol,
-                        timeframe
-                    )
+    state = load_state()
 
-        except Exception as error:
-            errors += 1
-            print("ERROR:", symbol, str(error))
+    total_sent = 0
+    total_errors = 0
 
-    print("\n========== FINAL SUMMARY ==========")
-    print("Signals sent:", total)
-    print("Errors:", errors)
-    print(BOT_NAME, "FINISHED")
+    for symbol, ticker in MARKETS.items():
+        try:
+            total_sent += scan_market(
+                symbol,
+                ticker,
+                state,
+                now
+            )
+
+        except Exception:
+            total_errors += 1
+            logger.exception("MARKET SCAN FAILED | %s", symbol)
+
+    logger.info("======================================")
+    logger.info("SCAN FINISHED")
+    logger.info("Signals sent: %s", total_sent)
+    logger.info("Market errors: %s", total_errors)
+    logger.info("======================================")
 
 
 if __name__ == "__main__":
