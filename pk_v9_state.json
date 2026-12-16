@@ -8,7 +8,7 @@
       "rvi_main": -0.38410090769017374,
       "rvi_signal": -0.394424935924864,
       "signal_time": "2026-12-15T10:00:00+00:00",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "F3AEDACC5DC32E89",
       "entry": 1385.40002441,
       "sl": 1367.48999023,
@@ -19,12 +19,19 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T19:21:25.161093+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENDING",
       "signal_key": "ETHUSD|2h|2026-12-15T10:00:00+00:00|BUY",
       "telegram_message_id": 181,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T19:21:38.310402+06:00",
-      "last_monitor_candle": "2026-12-15T18:00:00+00:00"
+      "last_monitor_candle": "2026-12-16T18:00:00+00:00",
+      "exit_time": "2026-12-17T02:32:19.513764+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1367.48999023,
+      "runtime": "1d 7h 10m 54s",
+      "result_message_id": null,
+      "result_event_id": "058ae5d3551981d1eea5"
     },
     {
       "symbol": "AUDUSD",
@@ -82,7 +89,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-15T19:30:00+00:00"
+      "last_monitor_candle": "2026-12-16T20:00:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -92,7 +99,7 @@
       "rvi_main": -0.3204739096512848,
       "rvi_signal": -0.37690978511695605,
       "signal_time": "2026-12-15T12:00:00+00:00",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "25C3BAC418845409",
       "entry": 0.5357334,
       "sl": 0.53415948,
@@ -103,12 +110,19 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T23:46:58.432785+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENDING",
       "signal_key": "NZDUSD|4h|2026-12-15T12:00:00+00:00|BUY",
       "telegram_message_id": 185,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T23:47:04.042453+06:00",
-      "last_monitor_candle": "2026-12-15T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-16T16:00:00+00:00",
+      "exit_time": "2026-12-17T02:32:24.449105+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 0.53415948,
+      "runtime": "1d 2h 45m 26s",
+      "result_message_id": null,
+      "result_event_id": "9ab69a491349c5f52ee1"
     }
   ],
   "seen": [
@@ -191,11 +205,45 @@
       "sent_at": "2026-12-15T23:47:04.041650+06:00",
       "next_retry_at": null,
       "last_error": null
+    },
+    {
+      "event_id": "058ae5d3551981d1eea5",
+      "trade_id": "F3AEDACC5DC32E89",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>F3AEDACC5DC32E89</code>\nMarket: ETHUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: 1385.40002441\nSL: 1367.48999023\nTP1: 1439.13012695\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T19:21:25.161093+06:00\nExit Time: 2026-12-17T02:32:19.513764+06:00\nRuntime: 1d 7h 10m 54s",
+      "chart_path": null,
+      "status": "SENDING",
+      "message_id": null,
+      "attempts": 0,
+      "created_at": "2026-12-16T20:32:19.513834+00:00",
+      "sent_at": null,
+      "next_retry_at": null,
+      "last_error": null,
+      "last_attempt_at": "2026-12-17T02:32:27.386087+06:00",
+      "success": false,
+      "error": "Event is not eligible for delivery"
+    },
+    {
+      "event_id": "9ab69a491349c5f52ee1",
+      "trade_id": "25C3BAC418845409",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>25C3BAC418845409</code>\nMarket: NZDUSD\nDirection: BUY\nTimeframe: 4h\n\nEntry: 0.5357334\nSL: 0.53415948\nTP1: 0.54045516\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T23:46:58.432785+06:00\nExit Time: 2026-12-17T02:32:24.449105+06:00\nRuntime: 1d 2h 45m 26s",
+      "chart_path": null,
+      "status": "SENDING",
+      "message_id": null,
+      "attempts": 0,
+      "created_at": "2026-12-16T20:32:24.449158+00:00",
+      "sent_at": null,
+      "next_retry_at": null,
+      "last_error": null,
+      "last_attempt_at": "2026-12-17T02:32:27.427902+06:00",
+      "success": false,
+      "error": "Event is not eligible for delivery"
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 200,
+  "scan_count": 220,
   "data_failures": 0,
   "telegram_failures": 0
 }
