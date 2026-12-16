@@ -1,10 +1,18 @@
 
 # ============================================================
 # PK BOT V9 — SIGNAL ENGINE
+# Version 9.1
+# Strategy: RVI Main Line Crossover + Main Line Zone
+# Swing: Confirmed 2+2
+# Risk Reward: 1:3
+# Target: TP1 ONLY
 # ============================================================
 
-import pandas as pd
+import hashlib
+import math
+
 import numpy as np
+import pandas as pd
 
 from pk_v9_config import (
     BUY_RVI_MIN,
@@ -14,17 +22,18 @@ from pk_v9_config import (
     RISK_REWARD_RATIO,
     SWING_LEFT,
     SWING_RIGHT,
+    SL_BUFFER,
 )
 
 from pk_v9_swing import (
-    detect_swings,
-    get_latest_swings,
+    detect_swing_points,
+    get_latest_confirmed_swing,
+    calculate_swing_stop_loss,
 )
 
-
-# ------------------------------------------------------------
+# ============================================================
 # DATA VALIDATION
-# ------------------------------------------------------------
+# ============================================================
 
 def validate_signal_data(df):
 
@@ -37,166 +46,237 @@ def validate_signal_data(df):
         "RVI_SIGNAL",
     ]
 
-    if df is None or df.empty:
+    if df is None or not isinstance(df, pd.DataFrame):
         return False
 
-    return all(col in df.columns for col in required)
+    if df.empty or len(df) < 30:
+        return False
+
+    if not all(col in df.columns for col in required):
+        return False
+
+    if df.index.has_duplicates:
+        return False
+
+    if not df.index.is_monotonic_increasing:
+        return False
+
+    for col in required:
+        values = pd.to_numeric(df[col], errors="coerce")
+
+        if values.isna().any():
+            return False
+
+        if not np.isfinite(values.to_numpy(dtype=float)).all():
+            return False
+
+    if (df["High"] < df["Low"]).any():
+        return False
+
+    if (df["High"] < df[["Open", "Close"]].max(axis=1)).any():
+        return False
+
+    if (df["Low"] > df[["Open", "Close"]].min(axis=1)).any():
+        return False
+
+    return True
 
 
-# ------------------------------------------------------------
-# RVI CROSSOVER
-# ------------------------------------------------------------
+# ============================================================
+# SWING DATA NORMALIZATION
+# ============================================================
+
+def _swing_candles(df):
+
+    return [
+        {
+            "open": float(row["Open"]),
+            "high": float(row["High"]),
+            "low": float(row["Low"]),
+            "close": float(row["Close"]),
+            "time": str(timestamp),
+        }
+        for timestamp, row in df.iterrows()
+    ]
+
+
+# ============================================================
+# RVI CROSSOVER DETECTION
+# ============================================================
 
 def check_rvi_buy(df):
 
-    if len(df) < 2:
+    if not validate_signal_data(df):
         return False
 
     previous = df.iloc[-2]
     current = df.iloc[-1]
 
-    values = [
-        previous["RVI_MAIN"],
-        previous["RVI_SIGNAL"],
-        current["RVI_MAIN"],
-        current["RVI_SIGNAL"],
-    ]
-
-    if not all(np.isfinite(v) for v in values):
-        return False
-
     crossed_up = (
-        previous["RVI_MAIN"] <= previous["RVI_SIGNAL"]
-        and current["RVI_MAIN"] > current["RVI_SIGNAL"]
+        float(previous["RVI_MAIN"])
+        < float(previous["RVI_SIGNAL"])
+        and
+        float(current["RVI_MAIN"])
+        > float(current["RVI_SIGNAL"])
     )
 
     inside_zone = (
         BUY_RVI_MIN
-        <= current["RVI_MAIN"]
+        <= float(current["RVI_MAIN"])
         <= BUY_RVI_MAX
     )
 
-    return crossed_up and inside_zone
+    return bool(crossed_up and inside_zone)
 
 
 def check_rvi_sell(df):
 
-    if len(df) < 2:
+    if not validate_signal_data(df):
         return False
 
     previous = df.iloc[-2]
     current = df.iloc[-1]
 
-    values = [
-        previous["RVI_MAIN"],
-        previous["RVI_SIGNAL"],
-        current["RVI_MAIN"],
-        current["RVI_SIGNAL"],
-    ]
-
-    if not all(np.isfinite(v) for v in values):
-        return False
-
     crossed_down = (
-        previous["RVI_MAIN"] >= previous["RVI_SIGNAL"]
-        and current["RVI_MAIN"] < current["RVI_SIGNAL"]
+        float(previous["RVI_MAIN"])
+        > float(previous["RVI_SIGNAL"])
+        and
+        float(current["RVI_MAIN"])
+        < float(current["RVI_SIGNAL"])
     )
 
     inside_zone = (
         SELL_RVI_MIN
-        <= current["RVI_MAIN"]
+        <= float(current["RVI_MAIN"])
         <= SELL_RVI_MAX
     )
 
-    return crossed_down and inside_zone
+    return bool(crossed_down and inside_zone)
 
 
-# ------------------------------------------------------------
+# ============================================================
+# CROSSOVER EVENT ID
+# ============================================================
+
+def create_crossover_event_id(
+    symbol,
+    timeframe,
+    signal_time,
+    direction,
+):
+
+    raw = "|".join([
+        str(symbol),
+        str(timeframe),
+        str(signal_time),
+        str(direction),
+        "RVI_MAIN_SIGNAL_CROSS",
+    ])
+
+    return hashlib.sha256(
+        raw.encode("utf-8")
+    ).hexdigest()
+
+
+# ============================================================
 # STOP LOSS CALCULATION
-# ------------------------------------------------------------
+# ============================================================
 
-def calculate_stop_loss(df, direction):
+def calculate_stop_loss(df, direction, entry=None):
 
-    swing_data = detect_swings(
-        df,
-        left=SWING_LEFT,
-        right=SWING_RIGHT
+    if not validate_signal_data(df):
+        return None
+
+    if direction not in ("BUY", "SELL"):
+        return None
+
+    if entry is None:
+        entry = float(df["Close"].iloc[-1])
+
+    candles = _swing_candles(df)
+
+    sl = calculate_swing_stop_loss(
+        candles=candles,
+        direction=direction,
+        entry_price=float(entry),
+        buffer=SL_BUFFER,
     )
 
-    latest = get_latest_swings(swing_data)
+    if sl is None:
+        return None
 
-    if direction == "BUY":
+    sl = float(sl)
 
-        sl = latest["swing_low"]
+    if not math.isfinite(sl):
+        return None
 
-        if sl is None:
-            return None
+    if direction == "BUY" and sl >= entry:
+        return None
 
-        if sl >= float(df["Close"].iloc[-1]):
-            return None
+    if direction == "SELL" and sl <= entry:
+        return None
 
-        return float(sl)
-
-    if direction == "SELL":
-
-        sl = latest["swing_high"]
-
-        if sl is None:
-            return None
-
-        if sl <= float(df["Close"].iloc[-1]):
-            return None
-
-        return float(sl)
-
-    return None
+    return sl
 
 
-# ------------------------------------------------------------
-# TP1 CALCULATION — RR 1:3
-# ------------------------------------------------------------
+# ============================================================
+# TP1 CALCULATION — R:R 1:3
+# ============================================================
 
 def calculate_tp1(entry, sl, direction):
+
+    entry = float(entry)
+    sl = float(sl)
+
+    if not math.isfinite(entry) or not math.isfinite(sl):
+        return None
 
     risk = abs(entry - sl)
 
     if risk <= 0:
         return None
 
-    reward = risk * RISK_REWARD_RATIO
+    reward = risk * float(RISK_REWARD_RATIO)
 
     if direction == "BUY":
-        return float(entry + reward)
+        tp1 = entry + reward
 
-    if direction == "SELL":
-        return float(entry - reward)
+    elif direction == "SELL":
+        tp1 = entry - reward
 
-    return None
+    else:
+        return None
+
+    if not math.isfinite(tp1):
+        return None
+
+    return float(tp1)
 
 
-# ------------------------------------------------------------
+# ============================================================
 # SIGNAL GENERATION
-# ------------------------------------------------------------
+# ============================================================
 
 def generate_signal(
     df,
     symbol=None,
-    timeframe=None
+    timeframe=None,
 ):
 
     if not validate_signal_data(df):
         return None
 
-    if len(df) < 30:
-        return None
-
     df = df.copy()
 
-    # Only closed candles must be supplied by the data layer.
+    # Data layer MUST supply fully closed candles only.
+    # This engine never uses an unfinished candle intentionally.
 
     current = df.iloc[-1]
 
     entry = float(current["Close"])
+
+    if not math.isfinite(entry) or entry <= 0:
+        return None
 
     direction = None
 
@@ -209,21 +289,21 @@ def generate_signal(
     if direction is None:
         return None
 
-    sl = calculate_stop_loss(df, direction)
+    # Confirmed 2+2 swing stop loss.
+    sl = calculate_stop_loss(
+        df=df,
+        direction=direction,
+        entry=entry,
+    )
 
     if sl is None:
         return None
 
-    if direction == "BUY" and sl >= entry:
-        return None
-
-    if direction == "SELL" and sl <= entry:
-        return None
-
+    # TP1 only.
     tp1 = calculate_tp1(
-        entry,
-        sl,
-        direction
+        entry=entry,
+        sl=sl,
+        direction=direction,
     )
 
     if tp1 is None:
@@ -231,42 +311,74 @@ def generate_signal(
 
     signal_time = df.index[-1]
 
-    return {
+    event_id = create_crossover_event_id(
+        symbol=symbol,
+        timeframe=timeframe,
+        signal_time=signal_time,
+        direction=direction,
+    )
+
+    previous = df.iloc[-2]
+
+    signal = {
         "symbol": symbol,
         "timeframe": timeframe,
         "direction": direction,
+
         "entry": entry,
         "entry_reference": entry,
-        "sl": sl,
-        "tp1": tp1,
+
+        "sl": float(sl),
+        "tp1": float(tp1),
+
         "rvi_main": float(current["RVI_MAIN"]),
         "rvi_signal": float(current["RVI_SIGNAL"]),
+
+        "previous_rvi_main": float(previous["RVI_MAIN"]),
+        "previous_rvi_signal": float(previous["RVI_SIGNAL"]),
+
         "signal_time": str(signal_time),
-        "risk_reward": RISK_REWARD_RATIO,
+        "candle_timestamp": str(signal_time),
+
+        "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+        "crossover_event_id": event_id,
+
+        "risk_reward": float(RISK_REWARD_RATIO),
+
+        "swing_left": SWING_LEFT,
+        "swing_right": SWING_RIGHT,
+
         "status": "ACTIVE",
+        "target_type": "TP1_ONLY",
     }
 
+    return signal
 
-# ------------------------------------------------------------
-# BATCH SIGNAL PROCESSING
-# ------------------------------------------------------------
+
+# ============================================================
+# MARKET SIGNAL PROCESSING
+# ============================================================
 
 def process_market_signal(
     df,
     symbol,
-    timeframe
+    timeframe,
 ):
 
     return generate_signal(
         df=df,
         symbol=symbol,
-        timeframe=timeframe
+        timeframe=timeframe,
     )
 
 
-# ------------------------------------------------------------
+# ============================================================
 # COMPATIBILITY ALIASES
-# ------------------------------------------------------------
+# ============================================================
 
 get_signal = generate_signal
 check_signal = generate_signal
+
+# ============================================================
+# END OF PK BOT V9 SIGNAL ENGINE
+# ============================================================
