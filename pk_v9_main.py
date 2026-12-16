@@ -79,6 +79,7 @@ FX_MARKETS = {
     "GBPJPY", "AUDJPY"
 }
 
+
 # =========================================================
 # STATE MANAGEMENT
 # =========================================================
@@ -224,9 +225,7 @@ def download_data(ticker, period="60d", interval="15m"):
             }
         )
 
-        required = [
-            "open", "high", "low", "close"
-        ]
+        required = ["open", "high", "low", "close"]
 
         if not all(c in data.columns for c in required):
             return None
@@ -324,7 +323,6 @@ def build_timeframes(data, ticker):
             minutes
         )
 
-    # Separate daily data
     daily = download_data(
         ticker,
         period="2y",
@@ -489,20 +487,12 @@ def detect_signal(candles, symbol, timeframe):
 
     direction = None
 
-    # BUY:
-    # Main Line crosses upward from below Signal Line.
-    # Main Line must be inside BUY zone.
-
     if (
         pm < ps
         and cm > cs
         and BUY_LOW <= cm <= BUY_HIGH
     ):
         direction = "BUY"
-
-    # SELL:
-    # Main Line crosses downward from above Signal Line.
-    # Main Line must be inside SELL zone.
 
     elif (
         pm > ps
@@ -629,8 +619,6 @@ def calculate_levels(signal, candles):
 
         "tp1": round(tp1, 8),
 
-        # Backward compatibility:
-        # Monitor and Report may use tp.
         "tp": round(tp1, 8),
         "take_profit": round(tp1, 8),
 
@@ -754,9 +742,13 @@ def queue_event(
     save_state(state)
 
 
+# =========================================================
+# TELEGRAM OUTBOX - ROBUST SIGNAL DELIVERY
+# =========================================================
+
 def process_outbox(state):
 
-    for event in state["outbox"]:
+    for event in state.get("outbox", []):
 
         if event.get("status") == "SENT":
             continue
@@ -765,6 +757,7 @@ def process_outbox(state):
             continue
 
         event["status"] = "SENDING"
+        event["last_attempt_at"] = now_bangladesh().isoformat()
 
         save_state(state)
 
@@ -772,39 +765,41 @@ def process_outbox(state):
 
             updated = deliver_event(event)
 
-            event.update(updated)
+            # Support both return-dictionary and in-place update.
+            if isinstance(updated, dict):
+                event.update(updated)
 
             trade = next(
                 (
-                    t for t in state["trades"]
+                    t for t in state.get("trades", [])
                     if t.get("trade_id") == event.get("trade_id")
                 ),
                 None
             )
 
             if trade is not None:
+                update_trade_delivery(trade, event)
 
-                update_trade_delivery(
-                    trade,
-                    event
-                )
-
-            if event.get("status") == "FAILED":
-
-                state["telegram_failures"] += 1
+            if event.get("status") == "SENT":
 
                 print(
-                    "TELEGRAM DELIVERY FAILED:",
-                    event["event_id"],
-                    event.get("last_error")
+                    "TELEGRAM DELIVERY SUCCESS:",
+                    event.get("event_id"),
+                    "MESSAGE ID:",
+                    event.get("message_id")
                 )
 
             else:
 
+                if event.get("status") == "FAILED":
+                    state["telegram_failures"] = (
+                        state.get("telegram_failures", 0) + 1
+                    )
+
                 print(
-                    "TELEGRAM DELIVERY SUCCESS:",
-                    event["event_id"],
-                    event.get("message_id")
+                    "TELEGRAM DELIVERY NOT CONFIRMED:",
+                    event.get("event_id"),
+                    event.get("last_error")
                 )
 
         except Exception as error:
@@ -812,11 +807,17 @@ def process_outbox(state):
             event["status"] = "FAILED"
             event["last_error"] = str(error)
 
-            print(
-                "OUTBOX ERROR:",
-                event["event_id"],
-                error
+            state["telegram_failures"] = (
+                state.get("telegram_failures", 0) + 1
             )
+
+            print(
+                "TELEGRAM DELIVERY ERROR:",
+                event.get("event_id"),
+                repr(error)
+            )
+
+            traceback.print_exc()
 
         save_state(state)
 
@@ -920,11 +921,9 @@ def daily_report(state):
 
     today = now.strftime("%Y-%m-%d")
 
-    # One report per Bangladesh calendar day.
     if state.get("last_report_date") == today:
         return
 
-    # Only during the first five minutes after midnight.
     if now.hour != 0 or now.minute >= 5:
         return
 
@@ -1187,7 +1186,6 @@ def process_market(symbol, ticker, state):
                 error
             )
 
-        # Save trade and duplicate key.
         state["trades"].append(trade)
 
         state["seen"].append(signal_key)
@@ -1210,7 +1208,6 @@ def process_market(symbol, ticker, state):
             signal["direction"]
         )
 
-        # Highest-priority valid signal only.
         break
 
 
@@ -1254,7 +1251,6 @@ def main():
 
     state = load_state()
 
-    # Recover pending Telegram deliveries.
     process_outbox(state)
 
     for symbol, ticker in MARKETS.items():
@@ -1281,7 +1277,6 @@ def main():
 
             save_state(state)
 
-    # Daily report.
     try:
 
         daily_report(state)
@@ -1295,7 +1290,6 @@ def main():
 
         traceback.print_exc()
 
-    # Deliver newly queued events.
     process_outbox(state)
 
     save_state(state)
