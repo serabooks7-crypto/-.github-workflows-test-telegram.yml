@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-16T23:00:00+00:00"
+      "last_monitor_candle": "2026-12-17T02:00:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -341,7 +341,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 280,
+  "scan_count": 300,
   "data_failures": 0,
   "telegram_failures": 0
 }
