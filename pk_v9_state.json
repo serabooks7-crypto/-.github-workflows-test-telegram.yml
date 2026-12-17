@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-17T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-17T19:00:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -271,7 +271,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
-      "signal_sent_at": "2026-12-17T16:40:57.422612+00:00"
+      "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
+      "last_monitor_candle": "2026-12-17T12:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -301,7 +302,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 194,
       "signal_event_id": "0fe50ecdd28752c0b79d",
-      "signal_sent_at": "2026-12-17T16:40:59.660670+00:00"
+      "signal_sent_at": "2026-12-17T16:40:59.660670+00:00",
+      "last_monitor_candle": "2026-12-17T18:00:00+00:00"
     }
   ],
   "seen": [
@@ -615,7 +617,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 400,
+  "scan_count": 420,
   "data_failures": 0,
   "telegram_failures": 0
 }
