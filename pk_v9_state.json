@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-17T23:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T00:30:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -272,7 +272,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-17T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-17T20:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -303,7 +303,37 @@
       "signal_message_id": 194,
       "signal_event_id": "0fe50ecdd28752c0b79d",
       "signal_sent_at": "2026-12-17T16:40:59.660670+00:00",
-      "last_monitor_candle": "2026-12-17T22:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T00:00:00+00:00"
+    },
+    {
+      "symbol": "GBPUSD",
+      "timeframe": "15m",
+      "direction": "BUY",
+      "entry_reference": 1.27970517,
+      "rvi_main": -0.4141323292813729,
+      "rvi_signal": -0.47431224696282565,
+      "signal_time": "2026-12-18T00:45:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "65EC5E4D478CA63D",
+      "entry": 1.27970517,
+      "sl": 1.27831459,
+      "stop_loss": 1.27831459,
+      "tp1": 1.2838769,
+      "tp": 1.2838769,
+      "take_profit": 1.2838769,
+      "risk_distance": 0.00139058,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-18T07:11:36.761580+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "GBPUSD|15m|2026-12-18T00:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 196,
+      "signal_event_id": "6f34407f76bc30d25847",
+      "signal_sent_at": "2026-12-18T01:11:44.528061+00:00"
     }
   ],
   "seen": [
@@ -319,7 +349,8 @@
     "DXY|15m|2026-12-17T10:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "GBPJPY|30m|2026-12-17T15:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "EURUSD|4h|2026-12-17T12:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
-    "USDJPY|1h|2026-12-17T15:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
+    "USDJPY|1h|2026-12-17T15:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+    "GBPUSD|15m|2026-12-18T00:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -613,11 +644,33 @@
       },
       "last_attempt_at": "2026-12-17T22:40:59.661471+06:00",
       "success": true
+    },
+    {
+      "event_id": "6f34407f76bc30d25847",
+      "trade_id": "65EC5E4D478CA63D",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>65EC5E4D478CA63D</code>\nMarket: GBPUSD\nDirection: BUY\nTimeframe: 15m\n\nEntry: <code>1.27970517</code>\nSL: <code>1.27831459</code>\nTP1: <code>1.2838769</code>\nRisk Reward: 1:3\n\nRVI Main: -0.414132\nRVI Signal: -0.474312\nSignal Time: 2026-12-18T00:45:00+00:00\nBangladesh Time: 2026-12-18 07:11:37\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/GBPUSD_15M_2e1347ba.png",
+      "status": "SENT",
+      "message_id": 196,
+      "attempts": 1,
+      "created_at": "2026-12-18T01:11:37.018970+00:00",
+      "sent_at": "2026-12-18T01:11:44.528061+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-18T07:11:41.660192+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 480,
+  "scan_count": 500,
   "data_failures": 0,
   "telegram_failures": 0
 }
