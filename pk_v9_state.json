@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-18T14:30:00+00:00"
+      "last_monitor_candle": "2026-12-18T15:00:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -381,7 +381,7 @@
       "signal_message_id": 198,
       "signal_event_id": "c305178e918517abb762",
       "signal_sent_at": "2026-12-18T03:10:19.935482+00:00",
-      "last_monitor_candle": "2026-12-18T15:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T15:30:00+00:00"
     },
     {
       "symbol": "EURUSD",
@@ -923,7 +923,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 640,
+  "scan_count": 660,
   "data_failures": 0,
   "telegram_failures": 0
 }
