@@ -90,7 +90,7 @@
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-18T15:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T15:30:00+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -272,7 +272,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-18T08:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T12:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -381,7 +381,7 @@
       "signal_message_id": 198,
       "signal_event_id": "c305178e918517abb762",
       "signal_sent_at": "2026-12-18T03:10:19.935482+00:00",
-      "last_monitor_candle": "2026-12-18T15:30:00+00:00"
+      "last_monitor_candle": "2026-12-18T15:45:00+00:00"
     },
     {
       "symbol": "EURUSD",
@@ -431,7 +431,7 @@
       "rvi_signal": 0.46625200384677007,
       "signal_time": "2026-12-18T04:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "7CB03222622537D3",
       "entry": 27447.5,
       "sl": 27724.25,
@@ -445,13 +445,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-18T14:42:22.686443+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "USTEC|4h|2026-12-18T04:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 200,
       "signal_event_id": "b6e1c0d2085960baee7e",
       "signal_sent_at": "2026-12-18T08:42:42.292929+00:00",
-      "last_monitor_candle": "2026-12-18T08:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T12:00:00+00:00",
+      "exit_time": "2026-12-18T22:10:27.642725+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 27724.25,
+      "runtime": "0d 7h 28m 4s",
+      "result_message_id": 203,
+      "result_event_id": "6e810ada43e0805d1cd9",
+      "result_sent_at": "2026-12-18T16:10:38.302326+00:00"
     }
   ],
   "seen": [
@@ -919,11 +927,33 @@
       },
       "last_attempt_at": "2026-12-18T14:42:42.912496+06:00",
       "success": true
+    },
+    {
+      "event_id": "6e810ada43e0805d1cd9",
+      "trade_id": "7CB03222622537D3",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>7CB03222622537D3</code>\nMarket: USTEC\nDirection: SELL\nTimeframe: 4h\n\nEntry: 27447.5\nSL: 27724.25\nTP1: 26617.25\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-18T14:42:22.686443+06:00\nExit Time: 2026-12-18T22:10:27.642725+06:00\nRuntime: 0d 7h 28m 4s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 203,
+      "attempts": 1,
+      "created_at": "2026-12-18T16:10:27.642790+00:00",
+      "sent_at": "2026-12-18T16:10:38.302326+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-18T22:10:37.511289+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 660,
+  "scan_count": 680,
   "data_failures": 0,
   "telegram_failures": 0
 }
