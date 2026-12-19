@@ -74,7 +74,7 @@
       "rvi_main": 0.4871551645724236,
       "rvi_signal": 0.5048959125990563,
       "signal_time": "2026-12-15T13:30:00+00:00",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "3B7A1818853E826B",
       "entry": 45763.41015625,
       "sl": 46819.7890625,
@@ -85,12 +85,20 @@
       "risk_reward": 3.0,
       "entry_time": "2026-12-15T20:27:27.426864+06:00",
       "telegram_delivery_status": "SENT",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "BTCUSD|30m|2026-12-15T13:30:00+00:00|SELL",
       "telegram_message_id": 183,
       "telegram_delivery_error": null,
       "last_delivery_update": "2026-12-15T20:27:40.560438+06:00",
-      "last_monitor_candle": "2026-12-18T23:00:00+00:00"
+      "last_monitor_candle": "2026-12-19T01:30:00+00:00",
+      "exit_time": "2026-12-19T08:09:06.057141+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 46819.7890625,
+      "runtime": "3d 11h 41m 38s",
+      "result_message_id": 206,
+      "result_event_id": "7e9a7558b06b4b034c2f",
+      "result_sent_at": "2026-12-19T02:09:08.722937+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -1032,11 +1040,33 @@
       },
       "last_attempt_at": "2026-12-19T02:29:58.214029+06:00",
       "success": true
+    },
+    {
+      "event_id": "7e9a7558b06b4b034c2f",
+      "trade_id": "3B7A1818853E826B",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>3B7A1818853E826B</code>\nMarket: BTCUSD\nDirection: SELL\nTimeframe: 30m\n\nEntry: 45763.41015625\nSL: 46819.7890625\nTP1: 42594.2734375\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-15T20:27:27.426864+06:00\nExit Time: 2026-12-19T08:09:06.057141+06:00\nRuntime: 3d 11h 41m 38s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 206,
+      "attempts": 1,
+      "created_at": "2026-12-19T02:09:06.057212+00:00",
+      "sent_at": "2026-12-19T02:09:08.722937+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-19T08:09:07.273711+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 729,
+  "scan_count": 731,
   "data_failures": 0,
   "telegram_failures": 0
 }
