@@ -516,7 +516,7 @@
       "rvi_signal": 0.44057142001155086,
       "signal_time": "2026-12-19T02:15:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "0F4F419D92DA1138",
       "entry": 46901.46875,
       "sl": 47224.8515625,
@@ -530,12 +530,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-19T08:44:24.835204+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "BTCUSD|15m|2026-12-19T02:15:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 207,
       "signal_event_id": "146b96c3c55375148da0",
-      "signal_sent_at": "2026-12-19T02:44:28.738559+00:00"
+      "signal_sent_at": "2026-12-19T02:44:28.738559+00:00",
+      "exit_time": "2026-12-19T13:49:18.254073+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 47224.8515625,
+      "runtime": "0d 5h 4m 53s",
+      "last_monitor_candle": "2026-12-19T07:30:00+00:00",
+      "result_message_id": 209,
+      "result_event_id": "0d176b729afa1a385491",
+      "result_sent_at": "2026-12-19T07:49:19.634075+00:00"
     },
     {
       "symbol": "ETHUSD",
@@ -546,7 +555,7 @@
       "rvi_signal": 0.3956133488986813,
       "signal_time": "2026-12-19T02:15:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "F713ED52CCCD8F76",
       "entry": 1563.81005859,
       "sl": 1571.81994629,
@@ -560,12 +569,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-19T08:44:25.982075+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "ETHUSD|15m|2026-12-19T02:15:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 208,
       "signal_event_id": "a1f9e6fd93c70fab9961",
-      "signal_sent_at": "2026-12-19T02:44:30.878357+00:00"
+      "signal_sent_at": "2026-12-19T02:44:30.878357+00:00",
+      "exit_time": "2026-12-19T13:49:18.814878+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1571.81994629,
+      "runtime": "0d 5h 4m 52s",
+      "last_monitor_candle": "2026-12-19T07:30:00+00:00",
+      "result_message_id": 210,
+      "result_event_id": "da115ebc2a6242aa6204",
+      "result_sent_at": "2026-12-19T07:49:20.184930+00:00"
     }
   ],
   "seen": [
@@ -1168,11 +1186,55 @@
       },
       "last_attempt_at": "2026-12-19T08:44:28.740065+06:00",
       "success": true
+    },
+    {
+      "event_id": "0d176b729afa1a385491",
+      "trade_id": "0F4F419D92DA1138",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>0F4F419D92DA1138</code>\nMarket: BTCUSD\nDirection: SELL\nTimeframe: 15m\n\nEntry: 46901.46875\nSL: 47224.8515625\nTP1: 45931.3203125\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-19T08:44:24.835204+06:00\nExit Time: 2026-12-19T13:49:18.254073+06:00\nRuntime: 0d 5h 4m 53s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 209,
+      "attempts": 1,
+      "created_at": "2026-12-19T07:49:18.254139+00:00",
+      "sent_at": "2026-12-19T07:49:19.634075+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-19T13:49:19.108151+06:00",
+      "success": true
+    },
+    {
+      "event_id": "da115ebc2a6242aa6204",
+      "trade_id": "F713ED52CCCD8F76",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>F713ED52CCCD8F76</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 15m\n\nEntry: 1563.81005859\nSL: 1571.81994629\nTP1: 1539.78039551\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-19T08:44:25.982075+06:00\nExit Time: 2026-12-19T13:49:18.814878+06:00\nRuntime: 0d 5h 4m 52s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 210,
+      "attempts": 1,
+      "created_at": "2026-12-19T07:49:18.814928+00:00",
+      "sent_at": "2026-12-19T07:49:20.184930+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-19T13:49:19.635533+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 733,
+  "scan_count": 735,
   "data_failures": 0,
   "telegram_failures": 0
 }
