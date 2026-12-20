@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-18T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-18T20:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -505,7 +505,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 205,
       "signal_event_id": "73582f26444dffe99494",
-      "signal_sent_at": "2026-12-18T20:29:59.836418+00:00"
+      "signal_sent_at": "2026-12-18T20:29:59.836418+00:00",
+      "last_monitor_candle": "2026-12-18T20:00:00+00:00"
     },
     {
       "symbol": "BTCUSD",
@@ -1288,7 +1289,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 771,
+  "scan_count": 784,
   "data_failures": 0,
   "telegram_failures": 0
 }
