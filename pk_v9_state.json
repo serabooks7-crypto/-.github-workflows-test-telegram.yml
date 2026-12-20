@@ -584,6 +584,36 @@
       "result_message_id": 210,
       "result_event_id": "da115ebc2a6242aa6204",
       "result_sent_at": "2026-12-19T07:49:20.184930+00:00"
+    },
+    {
+      "symbol": "ETHUSD",
+      "timeframe": "4h",
+      "direction": "SELL",
+      "entry_reference": 1542.51000977,
+      "rvi_main": 0.36685140726713555,
+      "rvi_signal": 0.37891291421028356,
+      "signal_time": "2026-12-19T20:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "AAF4388B5F5B5675",
+      "entry": 1542.51000977,
+      "sl": 1588.39001465,
+      "stop_loss": 1588.39001465,
+      "tp1": 1404.86999512,
+      "tp": 1404.86999512,
+      "take_profit": 1404.86999512,
+      "risk_distance": 45.88000488,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-20T06:03:30.658799+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "ETHUSD|4h|2026-12-19T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 211,
+      "signal_event_id": "67ed3adcfbb7e527a836",
+      "signal_sent_at": "2026-12-20T00:03:33.175642+00:00"
     }
   ],
   "seen": [
@@ -606,7 +636,8 @@
     "USTEC|4h|2026-12-18T04:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
     "AUDUSD|4h|2026-12-18T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
     "BTCUSD|15m|2026-12-19T02:15:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
-    "ETHUSD|15m|2026-12-19T02:15:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS"
+    "ETHUSD|15m|2026-12-19T02:15:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+    "ETHUSD|4h|2026-12-19T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -1230,11 +1261,33 @@
       },
       "last_attempt_at": "2026-12-19T13:49:19.635533+06:00",
       "success": true
+    },
+    {
+      "event_id": "67ed3adcfbb7e527a836",
+      "trade_id": "AAF4388B5F5B5675",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>AAF4388B5F5B5675</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 4h\n\nEntry: <code>1542.51000977</code>\nSL: <code>1588.39001465</code>\nTP1: <code>1404.86999512</code>\nRisk Reward: 1:3\n\nRVI Main: 0.366851\nRVI Signal: 0.378913\nSignal Time: 2026-12-19T20:00:00+00:00\nBangladesh Time: 2026-12-20 06:03:31\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/ETHUSD_4H_098e8a11.png",
+      "status": "SENT",
+      "message_id": 211,
+      "attempts": 1,
+      "created_at": "2026-12-20T00:03:31.031944+00:00",
+      "sent_at": "2026-12-20T00:03:33.175642+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-20T06:03:31.053825+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 751,
+  "scan_count": 753,
   "data_failures": 0,
   "telegram_failures": 0
 }
