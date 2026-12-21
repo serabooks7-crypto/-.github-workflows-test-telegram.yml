@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-21T15:30:00+00:00"
+      "last_monitor_candle": "2026-12-21T16:30:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -1595,7 +1595,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 884,
+  "scan_count": 904,
   "data_failures": 0,
   "telegram_failures": 0
 }
