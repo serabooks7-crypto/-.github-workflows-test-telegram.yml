@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-21T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-21T12:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-21T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-21T12:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-21T07:00:00+00:00"
+      "last_monitor_candle": "2026-12-21T15:30:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -724,7 +724,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-21T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-21T14:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -735,7 +735,7 @@
       "rvi_signal": -0.4156903654086144,
       "signal_time": "2026-12-21T07:30:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "4316280467783E03",
       "entry": 80.58000183,
       "sl": 80.30000305,
@@ -749,12 +749,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-21T13:50:14.939617+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "USOIL|15m|2026-12-21T07:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 217,
       "signal_event_id": "69ca12a732b6eaacc3b9",
-      "signal_sent_at": "2026-12-21T07:50:27.123420+00:00"
+      "signal_sent_at": "2026-12-21T07:50:27.123420+00:00",
+      "exit_time": "2026-12-21T22:21:26.636019+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 81.41999817,
+      "runtime": "0d 8h 31m 11s",
+      "last_monitor_candle": "2026-12-21T16:00:00+00:00",
+      "result_message_id": 218,
+      "result_event_id": "055e8c2c409d853a0fc3",
+      "result_sent_at": "2026-12-21T16:21:38.766403+00:00"
     }
   ],
   "seen": [
@@ -1560,11 +1569,33 @@
       },
       "last_attempt_at": "2026-12-21T13:50:24.903588+06:00",
       "success": true
+    },
+    {
+      "event_id": "055e8c2c409d853a0fc3",
+      "trade_id": "4316280467783E03",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>4316280467783E03</code>\nMarket: USOIL\nDirection: BUY\nTimeframe: 15m\n\nEntry: 80.58000183\nSL: 80.30000305\nTP1: 81.41999817\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-21T13:50:14.939617+06:00\nExit Time: 2026-12-21T22:21:26.636019+06:00\nRuntime: 0d 8h 31m 11s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 218,
+      "attempts": 1,
+      "created_at": "2026-12-21T16:21:26.636086+00:00",
+      "sent_at": "2026-12-21T16:21:38.766403+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-21T22:21:34.487933+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 864,
+  "scan_count": 884,
   "data_failures": 0,
   "telegram_failures": 0
 }
