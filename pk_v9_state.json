@@ -1003,7 +1003,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
-      "signal_sent_at": "2026-12-22T22:30:17.388838+00:00"
+      "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
+      "last_monitor_candle": "2026-12-22T20:00:00+00:00"
     }
   ],
   "seen": [
@@ -2062,7 +2063,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1084,
+  "scan_count": 1104,
   "data_failures": 0,
   "telegram_failures": 0
 }
