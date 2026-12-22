@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T12:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T12:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-22T11:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T17:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -724,7 +724,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-22T08:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T14:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -794,7 +794,7 @@
       "signal_message_id": 219,
       "signal_event_id": "256a916a82454c86a3d4",
       "signal_sent_at": "2026-12-21T23:09:16.690394+00:00",
-      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T12:00:00+00:00"
     },
     {
       "symbol": "GBPUSD",
@@ -912,6 +912,66 @@
       "result_message_id": 224,
       "result_event_id": "1ec0fa144c08ad3f0564",
       "result_sent_at": "2026-12-22T10:53:29.236014+00:00"
+    },
+    {
+      "symbol": "USOIL",
+      "timeframe": "1h",
+      "direction": "SELL",
+      "entry_reference": 84.16999817,
+      "rvi_main": 0.38607772308700544,
+      "rvi_signal": 0.43775823104008577,
+      "signal_time": "2026-12-22T16:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "F097D0B05774CC13",
+      "entry": 84.16999817,
+      "sl": 85.08000183,
+      "stop_loss": 85.08000183,
+      "tp1": 81.43998718,
+      "tp": 81.43998718,
+      "take_profit": 81.43998718,
+      "risk_distance": 0.91000366,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-22T23:45:42.910970+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "USOIL|1h|2026-12-22T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 226,
+      "signal_event_id": "516cad73c8d2283374d1",
+      "signal_sent_at": "2026-12-22T17:45:54.834372+00:00"
+    },
+    {
+      "symbol": "SP500",
+      "timeframe": "4h",
+      "direction": "SELL",
+      "entry_reference": 7302.52001953,
+      "rvi_main": 0.5252295472803973,
+      "rvi_signal": 0.5911800736046736,
+      "signal_time": "2026-12-22T12:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "A5C870F5DA63CFA3",
+      "entry": 7302.52001953,
+      "sl": 7366.66992188,
+      "stop_loss": 7366.66992188,
+      "tp1": 7110.0703125,
+      "tp": 7110.0703125,
+      "take_profit": 7110.0703125,
+      "risk_distance": 64.14990234,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-22T23:45:45.864893+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "SP500|4h|2026-12-22T12:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 227,
+      "signal_event_id": "dde1114439c33abbf274",
+      "signal_sent_at": "2026-12-22T17:45:56.707228+00:00"
     }
   ],
   "seen": [
@@ -943,7 +1003,9 @@
     "USTEC|4h|2026-12-21T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
     "GBPUSD|15m|2026-12-22T03:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "ETHUSD|15m|2026-12-22T03:45:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
-    "EURUSD|15m|2026-12-22T03:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
+    "EURUSD|15m|2026-12-22T03:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+    "USOIL|1h|2026-12-22T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+    "SP500|4h|2026-12-22T12:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -1897,11 +1959,55 @@
       },
       "last_attempt_at": "2026-12-22T16:53:29.238601+06:00",
       "success": true
+    },
+    {
+      "event_id": "516cad73c8d2283374d1",
+      "trade_id": "F097D0B05774CC13",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>F097D0B05774CC13</code>\nMarket: USOIL\nDirection: SELL\nTimeframe: 1h\n\nEntry: <code>84.16999817</code>\nSL: <code>85.08000183</code>\nTP1: <code>81.43998718</code>\nRisk Reward: 1:3\n\nRVI Main: 0.386078\nRVI Signal: 0.437758\nSignal Time: 2026-12-22T16:00:00+00:00\nBangladesh Time: 2026-12-22 23:45:43\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/USOIL_1H_b0adcb6f.png",
+      "status": "SENT",
+      "message_id": 226,
+      "attempts": 1,
+      "created_at": "2026-12-22T17:45:43.242782+00:00",
+      "sent_at": "2026-12-22T17:45:54.834372+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T23:45:53.055303+06:00",
+      "success": true
+    },
+    {
+      "event_id": "dde1114439c33abbf274",
+      "trade_id": "A5C870F5DA63CFA3",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>A5C870F5DA63CFA3</code>\nMarket: SP500\nDirection: SELL\nTimeframe: 4h\n\nEntry: <code>7302.52001953</code>\nSL: <code>7366.66992188</code>\nTP1: <code>7110.0703125</code>\nRisk Reward: 1:3\n\nRVI Main: 0.525230\nRVI Signal: 0.591180\nSignal Time: 2026-12-22T12:00:00+00:00\nBangladesh Time: 2026-12-22 23:45:46\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/SP500_4H_71aabfab.png",
+      "status": "SENT",
+      "message_id": 227,
+      "attempts": 1,
+      "created_at": "2026-12-22T17:45:46.223657+00:00",
+      "sent_at": "2026-12-22T17:45:56.707228+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T23:45:54.841709+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1024,
+  "scan_count": 1044,
   "data_failures": 0,
   "telegram_failures": 0
 }
