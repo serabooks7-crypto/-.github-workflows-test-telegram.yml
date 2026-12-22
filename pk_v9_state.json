@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-22T03:30:00+00:00"
+      "last_monitor_candle": "2026-12-22T10:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -724,7 +724,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-22T02:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T08:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -794,7 +794,7 @@
       "signal_message_id": 219,
       "signal_event_id": "256a916a82454c86a3d4",
       "signal_sent_at": "2026-12-21T23:09:16.690394+00:00",
-      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T04:00:00+00:00"
     },
     {
       "symbol": "GBPUSD",
@@ -805,7 +805,7 @@
       "rvi_signal": -0.40619023025461104,
       "signal_time": "2026-12-22T03:30:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "3A4C6D44EDBA3666",
       "entry": 1.27541256,
       "sl": 1.27518487,
@@ -819,13 +819,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-22T09:53:08.922158+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "GBPUSD|15m|2026-12-22T03:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 220,
       "signal_event_id": "05eeffb74bf08dcb04f7",
       "signal_sent_at": "2026-12-22T03:53:18.812449+00:00",
-      "last_monitor_candle": "2026-12-22T03:45:00+00:00"
+      "last_monitor_candle": "2026-12-22T10:30:00+00:00",
+      "exit_time": "2026-12-22T16:53:22.929062+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 1.27609563,
+      "runtime": "0d 7h 0m 14s",
+      "result_message_id": 225,
+      "result_event_id": "5aa42e7cdbc460b9d2cd",
+      "result_sent_at": "2026-12-22T10:53:29.886173+00:00"
     },
     {
       "symbol": "ETHUSD",
@@ -836,7 +844,7 @@
       "rvi_signal": 0.4052832161914151,
       "signal_time": "2026-12-22T03:45:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "6062580297DCA1BC",
       "entry": 1506.10998535,
       "sl": 1512.73999023,
@@ -850,12 +858,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-22T10:11:23.485685+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "ETHUSD|15m|2026-12-22T03:45:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 221,
       "signal_event_id": "7beedb8ea3e85dd4df3b",
-      "signal_sent_at": "2026-12-22T04:11:32.783445+00:00"
+      "signal_sent_at": "2026-12-22T04:11:32.783445+00:00",
+      "exit_time": "2026-12-22T16:53:21.556576+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 1486.2199707,
+      "runtime": "0d 6h 41m 58s",
+      "last_monitor_candle": "2026-12-22T10:30:00+00:00",
+      "result_message_id": 223,
+      "result_event_id": "08aa2bf1963b6e907883",
+      "result_sent_at": "2026-12-22T10:53:28.704400+00:00"
     },
     {
       "symbol": "EURUSD",
@@ -866,7 +883,7 @@
       "rvi_signal": -0.3657314511243223,
       "signal_time": "2026-12-22T03:45:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "F391338287812D34",
       "entry": 1.0690614,
       "sl": 1.06883287,
@@ -880,12 +897,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-22T10:11:24.308507+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "EURUSD|15m|2026-12-22T03:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 222,
       "signal_event_id": "1aee82d550dda542184c",
-      "signal_sent_at": "2026-12-22T04:11:34.653264+00:00"
+      "signal_sent_at": "2026-12-22T04:11:34.653264+00:00",
+      "exit_time": "2026-12-22T16:53:22.069973+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 1.06974697,
+      "runtime": "0d 6h 41m 57s",
+      "last_monitor_candle": "2026-12-22T10:30:00+00:00",
+      "result_message_id": 224,
+      "result_event_id": "1ec0fa144c08ad3f0564",
+      "result_sent_at": "2026-12-22T10:53:29.236014+00:00"
     }
   ],
   "seen": [
@@ -1805,11 +1831,77 @@
       },
       "last_attempt_at": "2026-12-22T10:11:32.811955+06:00",
       "success": true
+    },
+    {
+      "event_id": "08aa2bf1963b6e907883",
+      "trade_id": "6062580297DCA1BC",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>6062580297DCA1BC</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 15m\n\nEntry: 1506.10998535\nSL: 1512.73999023\nTP1: 1486.2199707\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-22T10:11:23.485685+06:00\nExit Time: 2026-12-22T16:53:21.556576+06:00\nRuntime: 0d 6h 41m 58s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 223,
+      "attempts": 1,
+      "created_at": "2026-12-22T10:53:21.556649+00:00",
+      "sent_at": "2026-12-22T10:53:28.704400+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T16:53:28.069358+06:00",
+      "success": true
+    },
+    {
+      "event_id": "1ec0fa144c08ad3f0564",
+      "trade_id": "F391338287812D34",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>F391338287812D34</code>\nMarket: EURUSD\nDirection: BUY\nTimeframe: 15m\n\nEntry: 1.0690614\nSL: 1.06883287\nTP1: 1.06974697\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-22T10:11:24.308507+06:00\nExit Time: 2026-12-22T16:53:22.069973+06:00\nRuntime: 0d 6h 41m 57s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 224,
+      "attempts": 1,
+      "created_at": "2026-12-22T10:53:22.070024+00:00",
+      "sent_at": "2026-12-22T10:53:29.236014+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T16:53:28.744509+06:00",
+      "success": true
+    },
+    {
+      "event_id": "5aa42e7cdbc460b9d2cd",
+      "trade_id": "3A4C6D44EDBA3666",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>3A4C6D44EDBA3666</code>\nMarket: GBPUSD\nDirection: BUY\nTimeframe: 15m\n\nEntry: 1.27541256\nSL: 1.27518487\nTP1: 1.27609563\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-22T09:53:08.922158+06:00\nExit Time: 2026-12-22T16:53:22.929062+06:00\nRuntime: 0d 7h 0m 14s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 225,
+      "attempts": 1,
+      "created_at": "2026-12-22T10:53:22.929124+00:00",
+      "sent_at": "2026-12-22T10:53:29.886173+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T16:53:29.238601+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 984,
+  "scan_count": 1004,
   "data_failures": 0,
   "telegram_failures": 0
 }
