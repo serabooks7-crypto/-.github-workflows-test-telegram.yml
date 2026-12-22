@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-21T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-21T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-22T03:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T03:30:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -724,7 +724,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T02:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -794,7 +794,7 @@
       "signal_message_id": 219,
       "signal_event_id": "256a916a82454c86a3d4",
       "signal_sent_at": "2026-12-21T23:09:16.690394+00:00",
-      "last_monitor_candle": "2026-12-21T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-22T00:00:00+00:00"
     },
     {
       "symbol": "GBPUSD",
@@ -824,7 +824,68 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 220,
       "signal_event_id": "05eeffb74bf08dcb04f7",
-      "signal_sent_at": "2026-12-22T03:53:18.812449+00:00"
+      "signal_sent_at": "2026-12-22T03:53:18.812449+00:00",
+      "last_monitor_candle": "2026-12-22T03:45:00+00:00"
+    },
+    {
+      "symbol": "ETHUSD",
+      "timeframe": "15m",
+      "direction": "SELL",
+      "entry_reference": 1506.10998535,
+      "rvi_main": 0.3921675408044636,
+      "rvi_signal": 0.4052832161914151,
+      "signal_time": "2026-12-22T03:45:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "6062580297DCA1BC",
+      "entry": 1506.10998535,
+      "sl": 1512.73999023,
+      "stop_loss": 1512.73999023,
+      "tp1": 1486.2199707,
+      "tp": 1486.2199707,
+      "take_profit": 1486.2199707,
+      "risk_distance": 6.63000488,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-22T10:11:23.485685+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "ETHUSD|15m|2026-12-22T03:45:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 221,
+      "signal_event_id": "7beedb8ea3e85dd4df3b",
+      "signal_sent_at": "2026-12-22T04:11:32.783445+00:00"
+    },
+    {
+      "symbol": "EURUSD",
+      "timeframe": "15m",
+      "direction": "BUY",
+      "entry_reference": 1.0690614,
+      "rvi_main": -0.3539947954155362,
+      "rvi_signal": -0.3657314511243223,
+      "signal_time": "2026-12-22T03:45:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "F391338287812D34",
+      "entry": 1.0690614,
+      "sl": 1.06883287,
+      "stop_loss": 1.06883287,
+      "tp1": 1.06974697,
+      "tp": 1.06974697,
+      "take_profit": 1.06974697,
+      "risk_distance": 0.00022852,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-22T10:11:24.308507+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "EURUSD|15m|2026-12-22T03:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 222,
+      "signal_event_id": "1aee82d550dda542184c",
+      "signal_sent_at": "2026-12-22T04:11:34.653264+00:00"
     }
   ],
   "seen": [
@@ -854,7 +915,9 @@
     "EURUSD|2h|2026-12-21T04:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "USOIL|15m|2026-12-21T07:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "USTEC|4h|2026-12-21T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
-    "GBPUSD|15m|2026-12-22T03:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
+    "GBPUSD|15m|2026-12-22T03:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+    "ETHUSD|15m|2026-12-22T03:45:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+    "EURUSD|15m|2026-12-22T03:45:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -1698,11 +1761,55 @@
       },
       "last_attempt_at": "2026-12-22T09:53:13.552804+06:00",
       "success": true
+    },
+    {
+      "event_id": "7beedb8ea3e85dd4df3b",
+      "trade_id": "6062580297DCA1BC",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>6062580297DCA1BC</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 15m\n\nEntry: <code>1506.10998535</code>\nSL: <code>1512.73999023</code>\nTP1: <code>1486.2199707</code>\nRisk Reward: 1:3\n\nRVI Main: 0.392168\nRVI Signal: 0.405283\nSignal Time: 2026-12-22T03:45:00+00:00\nBangladesh Time: 2026-12-22 10:11:23\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/ETHUSD_15M_c349cb69.png",
+      "status": "SENT",
+      "message_id": 221,
+      "attempts": 1,
+      "created_at": "2026-12-22T04:11:23.720994+00:00",
+      "sent_at": "2026-12-22T04:11:32.783445+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T10:11:30.969190+06:00",
+      "success": true
+    },
+    {
+      "event_id": "1aee82d550dda542184c",
+      "trade_id": "F391338287812D34",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\nTrade ID: <code>F391338287812D34</code>\nMarket: EURUSD\nDirection: BUY\nTimeframe: 15m\n\nEntry: <code>1.0690614</code>\nSL: <code>1.06883287</code>\nTP1: <code>1.06974697</code>\nRisk Reward: 1:3\n\nRVI Main: -0.353995\nRVI Signal: -0.365731\nSignal Time: 2026-12-22T03:45:00+00:00\nBangladesh Time: 2026-12-22 10:11:24\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/EURUSD_15M_ece09ef7.png",
+      "status": "SENT",
+      "message_id": 222,
+      "attempts": 1,
+      "created_at": "2026-12-22T04:11:24.588817+00:00",
+      "sent_at": "2026-12-22T04:11:34.653264+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-22T10:11:32.811955+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 964,
+  "scan_count": 984,
   "data_failures": 0,
   "telegram_failures": 0
 }
