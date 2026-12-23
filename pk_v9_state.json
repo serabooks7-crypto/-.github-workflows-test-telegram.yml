@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-23T02:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T02:30:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -942,7 +942,7 @@
       "signal_message_id": 226,
       "signal_event_id": "516cad73c8d2283374d1",
       "signal_sent_at": "2026-12-22T17:45:54.834372+00:00",
-      "last_monitor_candle": "2026-12-23T01:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T02:00:00+00:00"
     },
     {
       "symbol": "SP500",
@@ -1034,7 +1034,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 229,
       "signal_event_id": "13e0bfffb76a9f969355",
-      "signal_sent_at": "2026-12-23T02:48:08.436969+00:00"
+      "signal_sent_at": "2026-12-23T02:48:08.436969+00:00",
+      "last_monitor_candle": "2026-12-23T00:00:00+00:00"
     }
   ],
   "seen": [
@@ -2116,7 +2117,7 @@
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1124,
+  "scan_count": 1144,
   "data_failures": 0,
   "telegram_failures": 0
 }
