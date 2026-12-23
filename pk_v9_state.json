@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-23T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T12:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-23T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T12:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -654,7 +654,7 @@
       "signal_message_id": 212,
       "signal_event_id": "1166fe123bc99ac86bed",
       "signal_sent_at": "2026-12-21T00:57:36.659390+00:00",
-      "last_monitor_candle": "2026-12-23T09:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T16:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -724,7 +724,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-23T06:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T14:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -794,7 +794,7 @@
       "signal_message_id": 219,
       "signal_event_id": "256a916a82454c86a3d4",
       "signal_sent_at": "2026-12-21T23:09:16.690394+00:00",
-      "last_monitor_candle": "2026-12-23T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T12:00:00+00:00"
     },
     {
       "symbol": "GBPUSD",
@@ -922,7 +922,7 @@
       "rvi_signal": 0.43775823104008577,
       "signal_time": "2026-12-22T16:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "F097D0B05774CC13",
       "entry": 84.16999817,
       "sl": 85.08000183,
@@ -936,13 +936,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-22T23:45:42.910970+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "USOIL|1h|2026-12-22T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 226,
       "signal_event_id": "516cad73c8d2283374d1",
       "signal_sent_at": "2026-12-22T17:45:54.834372+00:00",
-      "last_monitor_candle": "2026-12-23T08:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T15:00:00+00:00",
+      "exit_time": "2026-12-23T22:37:39.161588+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 81.43998718,
+      "runtime": "0d 22h 51m 56s",
+      "result_message_id": 232,
+      "result_event_id": "3ab9f961c9496ab1931b",
+      "result_sent_at": "2026-12-23T16:37:51.955064+00:00"
     },
     {
       "symbol": "SP500",
@@ -973,7 +981,7 @@
       "signal_message_id": 227,
       "signal_event_id": "dde1114439c33abbf274",
       "signal_sent_at": "2026-12-22T17:45:56.707228+00:00",
-      "last_monitor_candle": "2026-12-22T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T12:00:00+00:00"
     },
     {
       "symbol": "USTEC",
@@ -1004,7 +1012,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-23T06:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T14:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1015,7 +1023,7 @@
       "rvi_signal": 0.38394340347169814,
       "signal_time": "2026-12-23T00:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "1D4960D9FDEE597D",
       "entry": 84.19999695,
       "sl": 85.08000183,
@@ -1029,13 +1037,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-23T08:47:55.814415+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "USOIL|2h|2026-12-23T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 229,
       "signal_event_id": "13e0bfffb76a9f969355",
       "signal_sent_at": "2026-12-23T02:48:08.436969+00:00",
-      "last_monitor_candle": "2026-12-23T06:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T14:00:00+00:00",
+      "exit_time": "2026-12-23T22:37:39.164432+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 81.5599823,
+      "runtime": "0d 13h 49m 43s",
+      "result_message_id": 233,
+      "result_event_id": "927d65b56cecec61ad06",
+      "result_sent_at": "2026-12-23T16:37:52.652300+00:00"
     },
     {
       "symbol": "NZDUSD",
@@ -2197,11 +2213,55 @@
       },
       "last_attempt_at": "2026-12-23T15:52:09.054593+06:00",
       "success": true
+    },
+    {
+      "event_id": "3ab9f961c9496ab1931b",
+      "trade_id": "F097D0B05774CC13",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>F097D0B05774CC13</code>\nMarket: USOIL\nDirection: SELL\nTimeframe: 1h\n\nEntry: 84.16999817\nSL: 85.08000183\nTP1: 81.43998718\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-22T23:45:42.910970+06:00\nExit Time: 2026-12-23T22:37:39.161588+06:00\nRuntime: 0d 22h 51m 56s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 232,
+      "attempts": 1,
+      "created_at": "2026-12-23T16:37:39.161662+00:00",
+      "sent_at": "2026-12-23T16:37:51.955064+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-23T22:37:51.250365+06:00",
+      "success": true
+    },
+    {
+      "event_id": "927d65b56cecec61ad06",
+      "trade_id": "1D4960D9FDEE597D",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>1D4960D9FDEE597D</code>\nMarket: USOIL\nDirection: SELL\nTimeframe: 2h\n\nEntry: 84.19999695\nSL: 85.08000183\nTP1: 81.5599823\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-23T08:47:55.814415+06:00\nExit Time: 2026-12-23T22:37:39.164432+06:00\nRuntime: 0d 13h 49m 43s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 233,
+      "attempts": 1,
+      "created_at": "2026-12-23T16:37:39.164478+00:00",
+      "sent_at": "2026-12-23T16:37:52.652300+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-23T22:37:51.958158+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1184,
+  "scan_count": 1204,
   "data_failures": 0,
   "telegram_failures": 0
 }
