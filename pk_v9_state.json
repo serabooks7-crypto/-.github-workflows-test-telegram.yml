@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-23T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T20:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -623,7 +623,7 @@
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-23T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T20:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -732,7 +732,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-23T18:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T22:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -802,7 +802,7 @@
       "signal_message_id": 219,
       "signal_event_id": "256a916a82454c86a3d4",
       "signal_sent_at": "2026-12-21T23:09:16.690394+00:00",
-      "last_monitor_candle": "2026-12-23T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T20:00:00+00:00"
     },
     {
       "symbol": "GBPUSD",
@@ -969,7 +969,7 @@
       "rvi_signal": 0.5911800736046736,
       "signal_time": "2026-12-22T12:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "A5C870F5DA63CFA3",
       "entry": 7302.52001953,
       "sl": 7366.66992188,
@@ -983,13 +983,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-22T23:45:45.864893+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "SP500|4h|2026-12-22T12:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 227,
       "signal_event_id": "dde1114439c33abbf274",
       "signal_sent_at": "2026-12-22T17:45:56.707228+00:00",
-      "last_monitor_candle": "2026-12-23T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T20:00:00+00:00",
+      "exit_time": "2026-12-24T07:47:41.882082+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 7366.66992188,
+      "runtime": "1d 8h 1m 56s",
+      "result_message_id": 237,
+      "result_event_id": "99c00201452b5944a278",
+      "result_sent_at": "2026-12-24T01:47:50.437988+00:00"
     },
     {
       "symbol": "USTEC",
@@ -1020,7 +1028,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-23T18:00:00+00:00"
+      "last_monitor_candle": "2026-12-23T22:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -2371,11 +2379,33 @@
       },
       "last_attempt_at": "2026-12-24T03:42:53.670394+06:00",
       "success": true
+    },
+    {
+      "event_id": "99c00201452b5944a278",
+      "trade_id": "A5C870F5DA63CFA3",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>A5C870F5DA63CFA3</code>\nMarket: SP500\nDirection: SELL\nTimeframe: 4h\n\nEntry: 7302.52001953\nSL: 7366.66992188\nTP1: 7110.0703125\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-22T23:45:45.864893+06:00\nExit Time: 2026-12-24T07:47:41.882082+06:00\nRuntime: 1d 8h 1m 56s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 237,
+      "attempts": 1,
+      "created_at": "2026-12-24T01:47:41.882142+00:00",
+      "sent_at": "2026-12-24T01:47:50.437988+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-24T07:47:49.219283+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1264,
+  "scan_count": 1284,
   "data_failures": 0,
   "telegram_failures": 0
 }
