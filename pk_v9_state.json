@@ -280,7 +280,7 @@
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-25T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-25T04:00:00+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -603,7 +603,7 @@
       "rvi_signal": 0.37891291421028356,
       "signal_time": "2026-12-19T20:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "AAF4388B5F5B5675",
       "entry": 1542.51000977,
       "sl": 1588.39001465,
@@ -617,13 +617,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-20T06:03:30.658799+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "ETHUSD|4h|2026-12-19T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 211,
       "signal_event_id": "67ed3adcfbb7e527a836",
       "signal_sent_at": "2026-12-20T00:03:33.175642+00:00",
-      "last_monitor_candle": "2026-12-25T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-25T08:00:00+00:00",
+      "exit_time": "2026-12-25T20:42:10.023433+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1588.39001465,
+      "runtime": "5d 14h 38m 39s",
+      "result_message_id": 239,
+      "result_event_id": "555109e820ac76d0e0e5",
+      "result_sent_at": "2026-12-25T14:42:18.210288+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -732,7 +740,7 @@
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-25T04:00:00+00:00"
+      "last_monitor_candle": "2026-12-25T06:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -2431,11 +2439,33 @@
       },
       "last_attempt_at": "2026-12-25T02:44:13.959107+06:00",
       "success": true
+    },
+    {
+      "event_id": "555109e820ac76d0e0e5",
+      "trade_id": "AAF4388B5F5B5675",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>AAF4388B5F5B5675</code>\nMarket: ETHUSD\nDirection: SELL\nTimeframe: 4h\n\nEntry: 1542.51000977\nSL: 1588.39001465\nTP1: 1404.86999512\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-20T06:03:30.658799+06:00\nExit Time: 2026-12-25T20:42:10.023433+06:00\nRuntime: 5d 14h 38m 39s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 239,
+      "attempts": 1,
+      "created_at": "2026-12-25T14:42:10.023534+00:00",
+      "sent_at": "2026-12-25T14:42:18.210288+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      },
+      "last_attempt_at": "2026-12-25T20:42:16.891770+06:00",
+      "success": true
     }
   ],
   "last_report_date": "2026-12-12",
   "daily_stats": {},
-  "scan_count": 1504,
+  "scan_count": 1524,
   "data_failures": 0,
   "telegram_failures": 0
 }
