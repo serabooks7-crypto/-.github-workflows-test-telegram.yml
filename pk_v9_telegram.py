@@ -1,7 +1,7 @@
 
 # ============================================================
 # PK BOT V9 — TELEGRAM DELIVERY ENGINE
-# Persistent Outbox | API Confirmation | Message ID Tracking
+# Persistent Outbox | Confirmation | Unlimited Retry
 # SIGNAL / RESULT / DAILY_REPORT
 # ============================================================
 
@@ -20,8 +20,11 @@ from pk_v9_config import (
 logger = logging.getLogger(__name__)
 
 API_TIMEOUT = 30
-MAX_RETRIES = 5
+
+# Retry never permanently stops.
+RETRY_ALERT_AFTER = 5
 MAX_RETRY_DELAY = 1800
+BASE_RETRY_DELAY = 30
 
 
 # ============================================================
@@ -37,6 +40,7 @@ def iso_now():
 
 
 def parse_time(value):
+
     if not value:
         return None
 
@@ -59,6 +63,7 @@ def parse_time(value):
 # ============================================================
 
 def get_telegram_config():
+
     token = os.getenv(TELEGRAM_BOT_TOKEN_ENV)
     chat_id = os.getenv(TELEGRAM_CHAT_ID_ENV)
 
@@ -104,6 +109,7 @@ def telegram_request(endpoint, data=None, files=None):
     )
 
     try:
+
         response = requests.post(
             url,
             data=payload,
@@ -111,19 +117,13 @@ def telegram_request(endpoint, data=None, files=None):
             timeout=API_TIMEOUT
         )
 
-        # Always read JSON before evaluating HTTP status.
-        # Telegram may return useful error descriptions
-        # even when the HTTP status is 400 or 500.
-
         try:
             result = response.json()
 
         except ValueError:
             return {
                 "ok": False,
-                "description": (
-                    "Invalid Telegram JSON response"
-                ),
+                "description": "Invalid Telegram JSON response",
                 "http_status": response.status_code,
                 "response_text": response.text[:1000]
             }
@@ -140,12 +140,6 @@ def telegram_request(endpoint, data=None, files=None):
         if response.status_code >= 400:
             result["ok"] = False
 
-            logger.error(
-                "Telegram HTTP ERROR: %s | %s",
-                response.status_code,
-                result.get("description")
-            )
-
         if result.get("ok") is not True:
             logger.error(
                 "Telegram API ERROR: %s",
@@ -155,6 +149,7 @@ def telegram_request(endpoint, data=None, files=None):
         return result
 
     except requests.Timeout as exc:
+
         logger.warning("Telegram TIMEOUT: %s", exc)
 
         return {
@@ -164,6 +159,7 @@ def telegram_request(endpoint, data=None, files=None):
         }
 
     except requests.ConnectionError as exc:
+
         logger.warning("Telegram CONNECTION ERROR: %s", exc)
 
         return {
@@ -173,6 +169,7 @@ def telegram_request(endpoint, data=None, files=None):
         }
 
     except requests.RequestException as exc:
+
         logger.exception("Telegram REQUEST ERROR")
 
         return {
@@ -182,6 +179,7 @@ def telegram_request(endpoint, data=None, files=None):
         }
 
     except Exception as exc:
+
         logger.exception("Unexpected Telegram API error")
 
         return {
@@ -205,27 +203,38 @@ def create_delivery_event(
 
     return {
         "event_id": str(event_id),
+
         "trade_id": (
             str(trade_id)
             if trade_id is not None
             else None
         ),
+
         "event_type": str(event_type).upper(),
+
         "message": str(message or ""),
+
         "chart_path": chart_path,
 
         "status": "PENDING",
+
         "message_id": None,
 
         "attempts": 0,
 
         "created_at": iso_now(),
+
+        "last_attempt_at": None,
+
         "sent_at": None,
+
         "next_retry_at": None,
 
         "last_error": None,
+
         "last_http_status": None,
-        "last_response": None,
+
+        "last_response": None
     }
 
 
@@ -242,32 +251,8 @@ def should_retry(event):
         event.get("status", "")
     ).upper()
 
-    # Never resend confirmed messages.
+    # Confirmed events must never be resent.
     if status == "SENT":
-        return False
-
-    # Recover an event left SENDING by an interrupted run.
-    # Telegram does not provide an idempotency key, so a
-    # previous request may have succeeded before interruption.
-
-    if status == "SENDING":
-        logger.warning(
-            "Recovering interrupted event: %s",
-            event.get("event_id")
-        )
-
-        event["status"] = "RETRY"
-        event["last_error"] = (
-            "Recovered interrupted SENDING event"
-        )
-
-    if status == "FAILED":
-        return False
-
-    attempts = int(event.get("attempts", 0) or 0)
-
-    if attempts >= MAX_RETRIES:
-        event["status"] = "FAILED"
         return False
 
     next_retry = parse_time(
@@ -277,9 +262,25 @@ def should_retry(event):
     if next_retry and utc_now() < next_retry:
         return False
 
+    # Recover old FAILED and interrupted SENDING events.
+    if status in ("FAILED", "SENDING"):
+        logger.warning(
+            "RECOVERING DELIVERY EVENT: %s | OLD STATUS: %s",
+            event.get("event_id"),
+            status
+        )
+
+        event["status"] = "RETRY"
+
+        if status == "SENDING":
+            event["last_error"] = (
+                "Recovered interrupted delivery attempt"
+            )
+
     return event.get("status") in (
         "PENDING",
         "RETRY",
+        "FAILED",
         "SENDING",
         ""
     )
@@ -291,32 +292,41 @@ def _schedule_retry(event, error):
         event.get("attempts", 0) or 0
     )
 
+    exponent = min(
+        max(attempts - 1, 0),
+        10
+    )
+
     delay = min(
-        30 * (2 ** max(attempts - 1, 0)),
+        BASE_RETRY_DELAY * (2 ** exponent),
         MAX_RETRY_DELAY
     )
 
-    if attempts >= MAX_RETRIES:
-        event["status"] = "FAILED"
-        event["next_retry_at"] = None
+    # IMPORTANT:
+    # Never permanently mark an event FAILED.
+    event["status"] = "RETRY"
 
-    else:
-        event["status"] = "RETRY"
-
-        event["next_retry_at"] = (
-            utc_now() + timedelta(seconds=delay)
-        ).isoformat()
+    event["next_retry_at"] = (
+        utc_now() + timedelta(seconds=delay)
+    ).isoformat()
 
     event["last_error"] = str(error)
 
     logger.warning(
-        "EVENT RETRY: id=%s status=%s attempts=%s next=%s error=%s",
+        "EVENT RETRY SCHEDULED | ID=%s | ATTEMPTS=%s | "
+        "NEXT=%s | ERROR=%s",
         event.get("event_id"),
-        event["status"],
         attempts,
         event.get("next_retry_at"),
         error
     )
+
+    if attempts >= RETRY_ALERT_AFTER:
+        logger.error(
+            "DELIVERY STILL FAILING AFTER %s ATTEMPTS: %s",
+            attempts,
+            event.get("event_id")
+        )
 
 
 # ============================================================
@@ -374,9 +384,7 @@ def deliver_event(event):
             "success": False,
             "status": event.get("status"),
             "message_id": event.get("message_id"),
-            "error": (
-                "Event is not eligible for delivery"
-            )
+            "error": "Event is not eligible for delivery"
         }
 
     event["status"] = "SENDING"
@@ -385,7 +393,12 @@ def deliver_event(event):
         int(event.get("attempts", 0) or 0) + 1
     )
 
-    message = str(event.get("message", ""))
+    event["last_attempt_at"] = iso_now()
+
+    message = str(
+        event.get("message", "")
+    )
+
     chart_path = event.get("chart_path")
 
     event_type = str(
@@ -395,7 +408,7 @@ def deliver_event(event):
     try:
 
         # ----------------------------------------------------
-        # SEND PHOTO OR TEXT
+        # PHOTO DELIVERY
         # ----------------------------------------------------
 
         if chart_path and os.path.isfile(str(chart_path)):
@@ -412,14 +425,16 @@ def deliver_event(event):
 
                     files={
                         "photo": (
-                            os.path.basename(
-                                str(chart_path)
-                            ),
+                            os.path.basename(str(chart_path)),
                             photo,
                             "image/png"
                         )
                     }
                 )
+
+        # ----------------------------------------------------
+        # TEXT DELIVERY
+        # ----------------------------------------------------
 
         else:
 
@@ -434,7 +449,7 @@ def deliver_event(event):
             )
 
         # ----------------------------------------------------
-        # VALIDATE TELEGRAM CONFIRMATION
+        # SAVE API RESPONSE
         # ----------------------------------------------------
 
         event["last_http_status"] = (
@@ -447,21 +462,26 @@ def deliver_event(event):
             {
                 "ok": result.get("ok"),
                 "http_status": result.get("http_status"),
-                "description": result.get("description"),
+                "description": result.get("description")
             }
             if isinstance(result, dict)
             else None
         )
 
+        # ----------------------------------------------------
+        # CONFIRM DELIVERY
+        # ----------------------------------------------------
+
         message_id = _extract_message_id(result)
 
-        # SENT requires both API confirmation and message ID.
         if message_id is not None:
 
             event["status"] = "SENT"
+
             event["message_id"] = message_id
 
             event["sent_at"] = iso_now()
+
             event["next_retry_at"] = None
 
             event["last_error"] = None
@@ -469,7 +489,6 @@ def deliver_event(event):
             logger.info(
                 "TELEGRAM DELIVERY CONFIRMED | "
                 "EVENT=%s | TYPE=%s | MESSAGE_ID=%s",
-
                 event.get("event_id"),
                 event_type,
                 message_id
@@ -486,7 +505,7 @@ def deliver_event(event):
             }
 
         # ----------------------------------------------------
-        # UNCONFIRMED DELIVERY
+        # DELIVERY NOT CONFIRMED
         # ----------------------------------------------------
 
         error = _get_api_error(result)
@@ -495,24 +514,25 @@ def deliver_event(event):
             isinstance(result, dict)
             and result.get("ok") is True
         ):
+
             error = (
-                "API returned ok=True but no valid message_id. "
-                "Delivery cannot be confirmed."
+                "Telegram returned ok=True but no valid "
+                "message_id. Delivery cannot be confirmed."
             )
 
         _schedule_retry(event, error)
 
         logger.error(
             "TELEGRAM DELIVERY NOT CONFIRMED | "
-            "EVENT=%s | ERROR=%s",
-
+            "EVENT=%s | TYPE=%s | ERROR=%s",
             event.get("event_id"),
+            event_type,
             error
         )
 
         return {
             "success": False,
-            "status": event["status"],
+            "status": "RETRY",
             "event_id": event.get("event_id"),
             "error": error,
             "attempts": event["attempts"],
@@ -521,18 +541,17 @@ def deliver_event(event):
 
     except Exception as exc:
 
-        logger.exception(
-            "TELEGRAM DELIVERY EXCEPTION"
-        )
+        logger.exception("TELEGRAM DELIVERY EXCEPTION")
 
         _schedule_retry(event, str(exc))
 
         return {
             "success": False,
-            "status": event["status"],
+            "status": "RETRY",
             "event_id": event.get("event_id"),
             "error": str(exc),
-            "attempts": event["attempts"]
+            "attempts": event["attempts"],
+            "next_retry_at": event.get("next_retry_at")
         }
 
 
@@ -618,13 +637,9 @@ def format_signal_message(signal):
     )
 
     if entry is None or sl is None or tp1 is None:
-        raise ValueError(
-            "Incomplete trade information"
-        )
+        raise ValueError("Incomplete trade information")
 
-    emoji = (
-        "🟢" if direction == "BUY" else "🔴"
-    )
+    emoji = "🟢" if direction == "BUY" else "🔴"
 
     message = (
         f"{emoji} <b>PK BOT V9 SIGNAL</b>\n"
@@ -643,8 +658,7 @@ def format_signal_message(signal):
 
     if rvi is not None:
         message += (
-            f"📈 <b>RVI Main:</b> "
-            f"{float(rvi):.6f}\n"
+            f"📈 <b>RVI Main:</b> {float(rvi):.6f}\n"
         )
 
     message += (
@@ -656,15 +670,10 @@ def format_signal_message(signal):
     return message
 
 
-# ============================================================
-# DIRECT TEXT DELIVERY
-# ============================================================
-
 def send_telegram_message(message):
 
     result = telegram_request(
         "sendMessage",
-
         data={
             "text": str(message),
             "parse_mode": "HTML",
@@ -679,21 +688,12 @@ def send_signal(signal):
 
     try:
         message = format_signal_message(signal)
-
         return send_telegram_message(message)
 
     except Exception:
-
-        logger.exception(
-            "Signal sending failed"
-        )
-
+        logger.exception("Signal sending failed")
         return False
 
-
-# ============================================================
-# DIRECT PHOTO DELIVERY
-# ============================================================
 
 def send_telegram_photo(image, caption=None):
 
@@ -710,7 +710,7 @@ def send_telegram_photo(image, caption=None):
                     "sendPhoto",
 
                     data={
-                        "caption": caption or "",
+                        "caption": (caption or "")[:1024],
                         "parse_mode": "HTML"
                     },
 
@@ -732,7 +732,7 @@ def send_telegram_photo(image, caption=None):
                 "sendPhoto",
 
                 data={
-                    "caption": caption or "",
+                    "caption": (caption or "")[:1024],
                     "parse_mode": "HTML"
                 },
 
@@ -745,22 +745,12 @@ def send_telegram_photo(image, caption=None):
                 }
             )
 
-        return (
-            _extract_message_id(result) is not None
-        )
+        return _extract_message_id(result) is not None
 
     except Exception:
-
-        logger.exception(
-            "Chart delivery error"
-        )
-
+        logger.exception("Chart delivery error")
         return False
 
-
-# ============================================================
-# SIGNAL + CHART
-# ============================================================
 
 def send_signal_with_chart(signal, chart_buffer):
 
@@ -777,11 +767,7 @@ def send_signal_with_chart(signal, chart_buffer):
         )
 
     except Exception:
-
-        logger.exception(
-            "Signal and chart delivery failed"
-        )
-
+        logger.exception("Signal and chart delivery failed")
         return False
 
 
