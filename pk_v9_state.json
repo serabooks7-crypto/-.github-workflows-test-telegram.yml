@@ -1192,7 +1192,7 @@
       "signal_message_id": 259,
       "signal_event_id": "0d841b5c16a2264a37af",
       "signal_sent_at": "2026-12-28T20:15:53.868599+00:00",
-      "last_monitor_candle": "2026-12-29T02:15:00+00:00"
+      "last_monitor_candle": "2026-12-29T02:30:00+00:00"
     }
   ],
   "seen": [
@@ -2561,7 +2561,7 @@
   ],
   "last_report_date": "2026-12-29",
   "daily_stats": {},
-  "scan_count": 1788,
+  "scan_count": 1808,
   "data_failures": 0,
   "telegram_failures": 0
 }
