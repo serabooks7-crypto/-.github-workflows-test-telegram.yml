@@ -260,7 +260,7 @@
       "rvi_signal": -0.4327561351246469,
       "signal_time": "2026-12-17T12:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "8DD8E87E84A921DD",
       "entry": 1.07020545,
       "sl": 1.06655288,
@@ -274,13 +274,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-17T22:40:48.803583+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "EURUSD|4h|2026-12-17T12:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 193,
       "signal_event_id": "87ec5eea89ede63187f3",
       "signal_sent_at": "2026-12-17T16:40:57.422612+00:00",
-      "last_monitor_candle": "2026-12-28T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-29T04:00:00+00:00",
+      "exit_time": "2026-12-29T15:57:06.480368+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1.06655288,
+      "runtime": "11d 17h 16m 17s",
+      "result_message_id": 260,
+      "result_event_id": "cfc3c9ac05f3795d121f",
+      "result_sent_at": "2026-12-29T09:57:13.866314+00:00"
     },
     {
       "symbol": "USDJPY",
@@ -720,7 +728,7 @@
       "rvi_signal": -0.44242398308423686,
       "signal_time": "2026-12-21T04:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "63881EF5B06F2B6F",
       "entry": 1.06883287,
       "sl": 1.06666672,
@@ -734,13 +742,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-21T12:52:53.699705+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "EURUSD|2h|2026-12-21T04:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 214,
       "signal_event_id": "ae290b2f7661495b4e6c",
       "signal_sent_at": "2026-12-21T06:53:00.654448+00:00",
-      "last_monitor_candle": "2026-12-29T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-29T06:00:00+00:00",
+      "exit_time": "2026-12-29T15:57:06.483111+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1.06666672,
+      "runtime": "8d 3h 4m 12s",
+      "result_message_id": 261,
+      "result_event_id": "2099b592cd6b4bb142a6",
+      "result_sent_at": "2026-12-29T09:57:14.632125+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1044,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-29T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-29T06:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1172,7 +1188,7 @@
       "rvi_signal": 0.36886354691508366,
       "signal_time": "2026-12-28T20:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "DA4836AB2060E2CD",
       "entry": 1.06734979,
       "sl": 1.06791973,
@@ -1186,13 +1202,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-29T02:15:43.397632+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "EURUSD|15m|2026-12-28T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 259,
       "signal_event_id": "0d841b5c16a2264a37af",
       "signal_sent_at": "2026-12-28T20:15:53.868599+00:00",
-      "last_monitor_candle": "2026-12-29T02:30:00+00:00"
+      "last_monitor_candle": "2026-12-29T09:30:00+00:00",
+      "exit_time": "2026-12-29T15:57:06.485651+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 1.06791973,
+      "runtime": "0d 13h 41m 23s",
+      "result_message_id": 262,
+      "result_event_id": "6022189626226de9a9ef",
+      "result_sent_at": "2026-12-29T09:57:15.351925+00:00"
     }
   ],
   "seen": [
@@ -2557,11 +2581,74 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "cfc3c9ac05f3795d121f",
+      "trade_id": "8DD8E87E84A921DD",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>8DD8E87E84A921DD</code>\nMarket: EURUSD\nDirection: BUY\nTimeframe: 4h\n\nEntry: 1.07020545\nSL: 1.06655288\nTP1: 1.08116317\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-17T22:40:48.803583+06:00\nExit Time: 2026-12-29T15:57:06.480368+06:00\nRuntime: 11d 17h 16m 17s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 260,
+      "attempts": 1,
+      "created_at": "2026-12-29T09:57:06.480442+00:00",
+      "last_attempt_at": "2026-12-29T09:57:12.351168+00:00",
+      "sent_at": "2026-12-29T09:57:13.866314+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
+    },
+    {
+      "event_id": "2099b592cd6b4bb142a6",
+      "trade_id": "63881EF5B06F2B6F",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>63881EF5B06F2B6F</code>\nMarket: EURUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: 1.06883287\nSL: 1.06666672\nTP1: 1.07533133\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-21T12:52:53.699705+06:00\nExit Time: 2026-12-29T15:57:06.483111+06:00\nRuntime: 8d 3h 4m 12s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 261,
+      "attempts": 1,
+      "created_at": "2026-12-29T09:57:06.483160+00:00",
+      "last_attempt_at": "2026-12-29T09:57:13.911864+00:00",
+      "sent_at": "2026-12-29T09:57:14.632125+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
+    },
+    {
+      "event_id": "6022189626226de9a9ef",
+      "trade_id": "DA4836AB2060E2CD",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>DA4836AB2060E2CD</code>\nMarket: EURUSD\nDirection: SELL\nTimeframe: 15m\n\nEntry: 1.06734979\nSL: 1.06791973\nTP1: 1.06563997\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-29T02:15:43.397632+06:00\nExit Time: 2026-12-29T15:57:06.485651+06:00\nRuntime: 0d 13h 41m 23s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 262,
+      "attempts": 1,
+      "created_at": "2026-12-29T09:57:06.485687+00:00",
+      "last_attempt_at": "2026-12-29T09:57:14.637061+00:00",
+      "sent_at": "2026-12-29T09:57:15.351925+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-29",
   "daily_stats": {},
-  "scan_count": 1808,
+  "scan_count": 1828,
   "data_failures": 0,
   "telegram_failures": 0
 }
