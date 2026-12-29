@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-29T06:00:00+00:00"
+      "last_monitor_candle": "2026-12-29T08:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -2648,7 +2648,7 @@
   ],
   "last_report_date": "2026-12-29",
   "daily_stats": {},
-  "scan_count": 1828,
+  "scan_count": 1848,
   "data_failures": 0,
   "telegram_failures": 0
 }
