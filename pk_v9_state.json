@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-30T08:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T14:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1247,7 +1247,7 @@
       "signal_message_id": 264,
       "signal_event_id": "8fcdf98bcd516815179e",
       "signal_sent_at": "2026-12-29T18:17:03.814449+00:00",
-      "last_monitor_candle": "2026-12-29T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T14:00:00+00:00"
     },
     {
       "symbol": "SP500",
@@ -1278,7 +1278,7 @@
       "signal_message_id": 266,
       "signal_event_id": "87d312f4cc06c195138e",
       "signal_sent_at": "2026-12-30T03:05:35.834780+00:00",
-      "last_monitor_candle": "2026-12-29T20:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T12:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -1328,7 +1328,7 @@
       "rvi_signal": -0.383732871769719,
       "signal_time": "2026-12-30T10:30:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "254EBB8BFCD3578E",
       "entry": 0.53613549,
       "sl": 0.53544658,
@@ -1342,12 +1342,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-30T17:19:03.827765+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "NZDUSD|30m|2026-12-30T10:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 269,
       "signal_event_id": "c3aca9645029e4045d35",
-      "signal_sent_at": "2026-12-30T11:19:09.080818+00:00"
+      "signal_sent_at": "2026-12-30T11:19:09.080818+00:00",
+      "exit_time": "2026-12-30T23:58:17.206705+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 0.53544658,
+      "runtime": "0d 6h 39m 13s",
+      "last_monitor_candle": "2026-12-30T17:00:00+00:00",
+      "result_message_id": 270,
+      "result_event_id": "1b988a86cc4640cfe060",
+      "result_sent_at": "2026-12-30T17:58:21.215585+00:00"
     }
   ],
   "seen": [
@@ -2905,11 +2914,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "1b988a86cc4640cfe060",
+      "trade_id": "254EBB8BFCD3578E",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>254EBB8BFCD3578E</code>\nMarket: NZDUSD\nDirection: BUY\nTimeframe: 30m\n\nEntry: 0.53613549\nSL: 0.53544658\nTP1: 0.53820223\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-30T17:19:03.827765+06:00\nExit Time: 2026-12-30T23:58:17.206705+06:00\nRuntime: 0d 6h 39m 13s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 270,
+      "attempts": 1,
+      "created_at": "2026-12-30T17:58:17.206784+00:00",
+      "last_attempt_at": "2026-12-30T17:58:20.673441+00:00",
+      "sent_at": "2026-12-30T17:58:21.215585+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-30",
   "daily_stats": {},
-  "scan_count": 2008,
+  "scan_count": 2028,
   "data_failures": 0,
   "telegram_failures": 0
 }
