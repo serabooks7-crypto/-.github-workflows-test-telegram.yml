@@ -23,12 +23,14 @@ from pk_v9_report import build_daily_report
 
 # =========================================================
 # PK BOT V9 - MASTER ENGINE
+# EMA 120 TREND FILTER ADDED
 # =========================================================
 
 BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 TZ = ZoneInfo("Asia/Dhaka")
 
+# RVI SETTINGS
 RVI_LENGTH = 8
 SIGNAL_LENGTH = 4
 
@@ -38,6 +40,10 @@ BUY_HIGH = -0.350
 SELL_LOW = 0.350
 SELL_HIGH = 0.700
 
+# EMA TREND FILTER
+EMA_LENGTH = 120
+
+# RISK MANAGEMENT
 RISK_REWARD = 3.0
 
 SWING_LEFT = 2
@@ -360,6 +366,39 @@ def convert_candles(data):
 
 
 # =========================================================
+# EMA 120 CALCULATION
+# =========================================================
+
+def calculate_ema120(candles):
+    """
+    EMA 120 calculated independently for each timeframe.
+    Uses closed candle Close prices only.
+    Requires at least 120 candles.
+    """
+
+    if candles is None or len(candles) < EMA_LENGTH:
+        return None
+
+    closes = pd.Series(
+        [float(c["close"]) for c in candles],
+        dtype="float64"
+    )
+
+    ema = closes.ewm(
+        span=EMA_LENGTH,
+        adjust=False,
+        min_periods=EMA_LENGTH
+    ).mean()
+
+    value = ema.iloc[-1]
+
+    if pd.isna(value):
+        return None
+
+    return float(value)
+
+
+# =========================================================
 # RVI CALCULATION
 # =========================================================
 
@@ -423,13 +462,30 @@ def calculate_rvi(candles):
 
 
 # =========================================================
-# RVI SIGNAL - MAIN LINE ZONE
+# RVI + EMA 120 SIGNAL DETECTION
 # =========================================================
 
 def detect_signal(candles, symbol, timeframe):
-    if len(candles) < 30:
+
+    if len(candles) < EMA_LENGTH:
+        print(
+            "INSUFFICIENT EMA DATA:",
+            symbol,
+            timeframe,
+            "CANDLES:",
+            len(candles)
+        )
         return None
 
+    # EMA 120 filter
+    ema120 = calculate_ema120(candles)
+
+    if ema120 is None:
+        return None
+
+    current_close = float(candles[-1]["close"])
+
+    # RVI calculation
     main, signal = calculate_rvi(candles)
 
     pm, cm = main[-2], main[-1]
@@ -443,10 +499,28 @@ def detect_signal(candles, symbol, timeframe):
 
     direction = None
 
-    if pm < ps and cm > cs and BUY_LOW <= cm <= BUY_HIGH:
+    # BUY:
+    # RVI bullish crossover + BUY zone
+    # Price must be ABOVE EMA 120
+
+    if (
+        pm < ps
+        and cm > cs
+        and BUY_LOW <= cm <= BUY_HIGH
+        and current_close > ema120
+    ):
         direction = "BUY"
 
-    elif pm > ps and cm < cs and SELL_LOW <= cm <= SELL_HIGH:
+    # SELL:
+    # RVI bearish crossover + SELL zone
+    # Price must be BELOW EMA 120
+
+    elif (
+        pm > ps
+        and cm < cs
+        and SELL_LOW <= cm <= SELL_HIGH
+        and current_close < ema120
+    ):
         direction = "SELL"
 
     if direction is None:
@@ -458,7 +532,9 @@ def detect_signal(candles, symbol, timeframe):
         "symbol": symbol,
         "timeframe": timeframe,
         "direction": direction,
-        "entry_reference": float(candle["close"]),
+        "entry_reference": current_close,
+        "ema120": round(ema120, 8),
+        "ema120_close": current_close,
         "rvi_main": float(cm),
         "rvi_signal": float(cs),
         "signal_time": candle["time"],
@@ -584,8 +660,10 @@ def signal_message(trade):
         "Risk Reward: 1:3\n\n"
         f"RVI Main: {trade['rvi_main']:.6f}\n"
         f"RVI Signal: {trade['rvi_signal']:.6f}\n"
+        f"EMA 120: {trade['ema120']}\n"
         f"Signal Time: {trade['signal_time']}\n"
         f"Bangladesh Time: {now_bangladesh().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+        "Trend Filter: EMA 120\n"
         "SL: Confirmed Swing (2L + 2R)\n"
         "Target: TP1 Only"
     )
@@ -665,6 +743,9 @@ def process_outbox(state):
 
         try:
             updated = deliver_event(event)
+
+            # deliver_event may update event in-place
+            # and return None. Handle both cases.
 
             if isinstance(updated, dict):
                 event.update({
@@ -758,11 +839,6 @@ def find_daily_report_event(state, report_date):
 
 
 def finalize_daily_report(state):
-    """
-    Update last_report_date only after Telegram confirms
-    successful delivery and a message_id exists.
-    """
-
     sent_dates = []
 
     for event in state.get("outbox", []):
@@ -1069,7 +1145,14 @@ def process_market(symbol, ticker, state):
             )
             continue
 
-        if len(frame) < 30:
+        # EMA 120 requires at least 120 closed candles.
+        if len(frame) < EMA_LENGTH:
+            print(
+                "INSUFFICIENT CANDLES:",
+                symbol,
+                timeframe,
+                len(frame)
+            )
             continue
 
         candles = convert_candles(frame)
@@ -1135,7 +1218,9 @@ def process_market(symbol, ticker, state):
             trade["trade_id"],
             symbol,
             timeframe,
-            signal["direction"]
+            signal["direction"],
+            "EMA120:",
+            signal["ema120"]
         )
 
         break
@@ -1151,15 +1236,25 @@ def main():
     print("Time:", now_bangladesh().isoformat())
     print("Markets:", len(MARKETS))
     print("Timeframe Priority:", TIMEFRAMES)
+
     print("RVI Length:", RVI_LENGTH)
     print("Signal Length:", SIGNAL_LENGTH)
+
     print("RVI BUY Main Zone: -0.700 to -0.350")
     print("RVI SELL Main Zone: +0.350 to +0.700")
+
+    print("EMA Length:", EMA_LENGTH)
+    print("BUY Filter: Close > EMA 120")
+    print("SELL Filter: Close < EMA 120")
+    print("Close = EMA 120: NO SIGNAL")
+
     print("RR: 1:3")
     print("Swing: 2 Left + 2 Right")
     print("TP1 Only: ENABLED")
+
     print("Daily Report: AUTO QUEUE ENABLED")
     print("Report Timezone: Asia/Dhaka")
+
     print("=" * 55)
 
     state = load_state()
