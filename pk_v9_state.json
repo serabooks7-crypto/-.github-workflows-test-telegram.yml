@@ -1277,7 +1277,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 266,
       "signal_event_id": "87d312f4cc06c195138e",
-      "signal_sent_at": "2026-12-30T03:05:35.834780+00:00"
+      "signal_sent_at": "2026-12-30T03:05:35.834780+00:00",
+      "last_monitor_candle": "2026-12-29T20:00:00+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -1307,7 +1308,8 @@
       "signal_delivery_status": "SENT",
       "signal_message_id": 267,
       "signal_event_id": "ef4f26667eeca2753677",
-      "signal_sent_at": "2026-12-30T03:05:37.613056+00:00"
+      "signal_sent_at": "2026-12-30T03:05:37.613056+00:00",
+      "last_monitor_candle": "2026-12-30T02:00:00+00:00"
     }
   ],
   "seen": [
@@ -2826,7 +2828,7 @@
   ],
   "last_report_date": "2026-12-30",
   "daily_stats": {},
-  "scan_count": 1948,
+  "scan_count": 1968,
   "data_failures": 0,
   "telegram_failures": 0
 }
