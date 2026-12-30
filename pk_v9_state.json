@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-30T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T20:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1247,7 +1247,7 @@
       "signal_message_id": 264,
       "signal_event_id": "8fcdf98bcd516815179e",
       "signal_sent_at": "2026-12-29T18:17:03.814449+00:00",
-      "last_monitor_candle": "2026-12-30T16:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T20:00:00+00:00"
     },
     {
       "symbol": "SP500",
@@ -1258,7 +1258,7 @@
       "rvi_signal": 0.46273351870508983,
       "signal_time": "2026-12-29T20:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "TP_HIT",
       "trade_id": "3D16FAFE52C19D5B",
       "entry": 7393.37988281,
       "sl": 7422.54980469,
@@ -1272,13 +1272,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-30T09:05:28.360006+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "SP500|4h|2026-12-29T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 266,
       "signal_event_id": "87d312f4cc06c195138e",
       "signal_sent_at": "2026-12-30T03:05:35.834780+00:00",
-      "last_monitor_candle": "2026-12-30T12:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T16:00:00+00:00",
+      "exit_time": "2026-12-31T05:19:00.617951+06:00",
+      "result": "WIN",
+      "realized_r": 3.0,
+      "exit_price": 7305.87011719,
+      "runtime": "0d 20h 13m 32s",
+      "result_message_id": 272,
+      "result_event_id": "b1d1cf83517dc466be29",
+      "result_sent_at": "2026-12-30T23:19:10.598494+00:00"
     },
     {
       "symbol": "AUDUSD",
@@ -2956,11 +2964,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "b1d1cf83517dc466be29",
+      "trade_id": "3D16FAFE52C19D5B",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>3D16FAFE52C19D5B</code>\nMarket: SP500\nDirection: SELL\nTimeframe: 4h\n\nEntry: 7393.37988281\nSL: 7422.54980469\nTP1: 7305.87011719\nResult: WIN\nRealized R: +3.0R\nEntry Time: 2026-12-30T09:05:28.360006+06:00\nExit Time: 2026-12-31T05:19:00.617951+06:00\nRuntime: 0d 20h 13m 32s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 272,
+      "attempts": 1,
+      "created_at": "2026-12-30T23:19:00.618008+00:00",
+      "last_attempt_at": "2026-12-30T23:19:10.022758+00:00",
+      "sent_at": "2026-12-30T23:19:10.598494+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-31",
   "daily_stats": {},
-  "scan_count": 2048,
+  "scan_count": 2068,
   "data_failures": 0,
   "telegram_failures": 0
 }
