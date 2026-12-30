@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-30T14:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T16:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1247,7 +1247,7 @@
       "signal_message_id": 264,
       "signal_event_id": "8fcdf98bcd516815179e",
       "signal_sent_at": "2026-12-29T18:17:03.814449+00:00",
-      "last_monitor_candle": "2026-12-30T14:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T16:00:00+00:00"
     },
     {
       "symbol": "SP500",
@@ -2935,11 +2935,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "d894f0b3fce45bddcb7d",
+      "trade_id": "DAILY-2026-12-31",
+      "event_type": "DAILY_REPORT",
+      "message": "<b>PK BOT V9 - DAILY REPORT</b>\n\nDate: 2026-12-31\nTime: 00:33:18 (Bangladesh)\n\n━━━━━━━━━━━━━━━━━━\n<b>TRADE SUMMARY</b>\n━━━━━━━━━━━━━━━━━━\nTotal Trades: 36\nActive Trades: 3\nTP1 Wins: 8\nSL Losses: 24\nAmbiguous: 1\n\n━━━━━━━━━━━━━━━━━━\n<b>PERFORMANCE</b>\n━━━━━━━━━━━━━━━━━━\nWin Rate: 25.00%\nTotal Realized R: +0.00R\n\n━━━━━━━━━━━━━━━━━━\nRisk Reward: 1:3\nStop Loss: Confirmed Swing 2+2\nTarget: TP1 Only\nTimezone: Asia/Dhaka\n━━━━━━━━━━━━━━━━━━\n\n<i>PK BOT V9 - Automated Daily Summary</i>",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 271,
+      "attempts": 1,
+      "created_at": "2026-12-30T18:33:18.732983+00:00",
+      "last_attempt_at": "2026-12-30T18:33:18.736675+00:00",
+      "sent_at": "2026-12-30T18:33:19.346804+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
-  "last_report_date": "2026-12-30",
+  "last_report_date": "2026-12-31",
   "daily_stats": {},
-  "scan_count": 2028,
+  "scan_count": 2048,
   "data_failures": 0,
   "telegram_failures": 0
 }
