@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-30T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T08:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1289,7 +1289,7 @@
       "rvi_signal": -0.47626018112484375,
       "signal_time": "2026-12-30T02:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "D12A9AB398A5B203",
       "entry": 0.65011048,
       "sl": 0.6493085,
@@ -1303,13 +1303,21 @@
       "swing_right": 2,
       "entry_time": "2026-12-30T09:05:30.845577+06:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "AUDUSD|1h|2026-12-30T02:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 267,
       "signal_event_id": "ef4f26667eeca2753677",
       "signal_sent_at": "2026-12-30T03:05:37.613056+00:00",
-      "last_monitor_candle": "2026-12-30T02:00:00+00:00"
+      "last_monitor_candle": "2026-12-30T09:00:00+00:00",
+      "exit_time": "2026-12-30T16:35:22.890666+06:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 0.6493085,
+      "runtime": "0d 7h 29m 52s",
+      "result_message_id": 268,
+      "result_event_id": "72139b6abb1cf5bb6c75",
+      "result_sent_at": "2026-12-30T10:35:26.230794+00:00"
     }
   ],
   "seen": [
@@ -2824,11 +2832,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "72139b6abb1cf5bb6c75",
+      "trade_id": "D12A9AB398A5B203",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nTrade ID: <code>D12A9AB398A5B203</code>\nMarket: AUDUSD\nDirection: BUY\nTimeframe: 1h\n\nEntry: 0.65011048\nSL: 0.6493085\nTP1: 0.65251642\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2026-12-30T09:05:30.845577+06:00\nExit Time: 2026-12-30T16:35:22.890666+06:00\nRuntime: 0d 7h 29m 52s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 268,
+      "attempts": 1,
+      "created_at": "2026-12-30T10:35:22.890730+00:00",
+      "last_attempt_at": "2026-12-30T10:35:25.511542+00:00",
+      "sent_at": "2026-12-30T10:35:26.230794+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-30",
   "daily_stats": {},
-  "scan_count": 1968,
+  "scan_count": 1988,
   "data_failures": 0,
   "telegram_failures": 0
 }
