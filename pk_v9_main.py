@@ -23,16 +23,17 @@ from pk_v9_report import build_daily_report
 
 # =========================================================
 # PK BOT V9 - MASTER ENGINE
-# SECTION A: RVI STRATEGY
-# SECTION B: EMA 70/220 CROSSOVER STRATEGY
+# SECTION A: RVI + EMA 70 PRICE FILTER
+# SECTION B: EMA 70/220 CROSSOVER
 # =========================================================
 
 BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 TZ = ZoneInfo("Asia/Dhaka")
 
+
 # ---------------------------------------------------------
-# SECTION A - RVI
+# SECTION A - RVI STRATEGY
 # ---------------------------------------------------------
 
 RVI_LENGTH = 8
@@ -44,12 +45,17 @@ BUY_HIGH = -0.350
 SELL_LOW = 0.350
 SELL_HIGH = 0.700
 
+# SECTION A PRICE FILTER
+RVI_PRICE_EMA = 70
+
+
 # ---------------------------------------------------------
 # SECTION B - EMA CROSSOVER
 # ---------------------------------------------------------
 
 EMA_FAST = 70
 EMA_SLOW = 220
+
 
 # ---------------------------------------------------------
 # COMMON RISK MANAGEMENT
@@ -61,6 +67,7 @@ SWING_LEFT = 2
 SWING_RIGHT = 2
 
 TIMEFRAMES = ["1d", "4h", "2h", "1h", "30m", "15m"]
+
 
 MARKETS = {
     "XAUUSD": "GC=F",
@@ -84,6 +91,7 @@ MARKETS = {
     "GBPJPY": "GBPJPY=X",
     "AUDJPY": "AUDJPY=X"
 }
+
 
 CRYPTO = {"BTCUSD", "ETHUSD"}
 
@@ -113,10 +121,12 @@ def default_state():
 
 
 def load_state():
+
     if not os.path.exists(STATE_FILE):
         return default_state()
 
     try:
+
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             state = json.load(f)
 
@@ -126,20 +136,24 @@ def load_state():
             base.update(state)
 
         for key in ("trades", "seen", "outbox"):
+
             if not isinstance(base.get(key), list):
                 base[key] = []
 
         return base
 
     except Exception as error:
+
         print("STATE LOAD ERROR:", error)
         return default_state()
 
 
 def save_state(state):
+
     temp = STATE_FILE + ".tmp"
 
     with open(temp, "w", encoding="utf-8") as f:
+
         json.dump(
             state,
             f,
@@ -170,6 +184,7 @@ def make_trade_id(
     direction,
     strategy="RVI"
 ):
+
     raw = (
         f"{strategy}|{symbol}|{timeframe}|"
         f"{signal_time}|{direction}"
@@ -181,6 +196,7 @@ def make_trade_id(
 
 
 def make_event_id(trade_id, event_type):
+
     raw = f"{trade_id}|{event_type}"
 
     return hashlib.sha256(
@@ -193,6 +209,7 @@ def make_event_id(trade_id, event_type):
 # =========================================================
 
 def market_allowed(symbol):
+
     now = utc_now()
     weekday = now.weekday()
 
@@ -200,6 +217,7 @@ def market_allowed(symbol):
         return True
 
     if symbol in FX_MARKETS:
+
         if weekday == 5:
             return False
 
@@ -219,7 +237,9 @@ def market_allowed(symbol):
 # =========================================================
 
 def download_data(ticker, period="60d", interval="15m"):
+
     try:
+
         data = yf.download(
             ticker,
             period=period,
@@ -250,6 +270,7 @@ def download_data(ticker, period="60d", interval="15m"):
         data = data[required].copy()
 
         for col in required:
+
             data[col] = pd.to_numeric(
                 data[col],
                 errors="coerce"
@@ -263,8 +284,11 @@ def download_data(ticker, period="60d", interval="15m"):
         data = data.sort_index()
 
         if data.index.tz is None:
+
             data.index = data.index.tz_localize("UTC")
+
         else:
+
             data.index = data.index.tz_convert("UTC")
 
         return data[
@@ -272,6 +296,7 @@ def download_data(ticker, period="60d", interval="15m"):
         ]
 
     except Exception as error:
+
         print("DOWNLOAD ERROR:", ticker, error)
         return None
 
@@ -281,6 +306,7 @@ def download_data(ticker, period="60d", interval="15m"):
 # =========================================================
 
 def keep_closed_candles(data, minutes):
+
     if data is None or data.empty:
         return None
 
@@ -294,6 +320,7 @@ def keep_closed_candles(data, minutes):
 
 
 def build_timeframes(data, ticker):
+
     frames = {}
 
     if data is None or data.empty:
@@ -339,6 +366,7 @@ def build_timeframes(data, ticker):
     )
 
     if daily is not None and not daily.empty:
+
         frames["1d"] = keep_closed_candles(
             daily,
             1440
@@ -384,6 +412,7 @@ def data_is_fresh(data, timeframe, symbol):
 # =========================================================
 
 def convert_candles(data):
+
     result = []
 
     for timestamp, row in data.iterrows():
@@ -490,7 +519,7 @@ def calculate_rvi(candles):
 
 
 # =========================================================
-# SECTION A - RVI SIGNAL DETECTION
+# SECTION A - RVI + EMA 70 PRICE FILTER
 # =========================================================
 
 def detect_rvi_signal(candles, symbol, timeframe):
@@ -510,6 +539,7 @@ def detect_rvi_signal(candles, symbol, timeframe):
 
     direction = None
 
+    # BUY: RVI Main crosses above Signal.
     if (
         pm < ps
         and cm > cs
@@ -517,6 +547,7 @@ def detect_rvi_signal(candles, symbol, timeframe):
     ):
         direction = "BUY"
 
+    # SELL: RVI Main crosses below Signal.
     elif (
         pm > ps
         and cm < cs
@@ -527,16 +558,49 @@ def detect_rvi_signal(candles, symbol, timeframe):
     if direction is None:
         return None, "NO_RVI_CROSSOVER_OR_ZONE"
 
+    # -----------------------------------------------------
+    # NEW SECTION A FILTER: EMA 70
+    # -----------------------------------------------------
+
+    ema70_values = calculate_ema(
+        candles,
+        RVI_PRICE_EMA
+    )
+
+    if ema70_values is None:
+        return None, "INSUFFICIENT_EMA70_FILTER_DATA"
+
+    current_ema70 = ema70_values[-1]
+
+    if pd.isna(current_ema70):
+        return None, "EMA70_FILTER_VALUE_UNAVAILABLE"
+
     candle = candles[-1]
+
+    current_close = float(candle["close"])
+
+    # BUY requires Close strictly above EMA 70.
+    if direction == "BUY":
+
+        if not current_close > current_ema70:
+            return None, "BUY_BLOCKED_CLOSE_NOT_ABOVE_EMA70"
+
+    # SELL requires Close strictly below EMA 70.
+    elif direction == "SELL":
+
+        if not current_close < current_ema70:
+            return None, "SELL_BLOCKED_CLOSE_NOT_BELOW_EMA70"
 
     return {
         "strategy": "RVI",
         "symbol": symbol,
         "timeframe": timeframe,
         "direction": direction,
-        "entry_reference": float(candle["close"]),
+        "entry_reference": current_close,
         "rvi_main": float(cm),
         "rvi_signal": float(cs),
+        "ema70": float(current_ema70),
+        "filter_close": current_close,
         "signal_time": candle["time"],
         "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
         "status": "PENDING"
@@ -545,6 +609,7 @@ def detect_rvi_signal(candles, symbol, timeframe):
 
 # =========================================================
 # SECTION B - EMA 70/220 CROSSOVER
+# UNCHANGED STRATEGY LOGIC
 # =========================================================
 
 def detect_ema_signal(candles, symbol, timeframe):
@@ -577,15 +642,11 @@ def detect_ema_signal(candles, symbol, timeframe):
 
     direction = None
 
-    # BUY: EMA 70 crosses above EMA 220.
-
     if (
         previous_fast <= previous_slow
         and current_fast > current_slow
     ):
         direction = "BUY"
-
-    # SELL: EMA 70 crosses below EMA 220.
 
     elif (
         previous_fast >= previous_slow
@@ -734,10 +795,19 @@ def signal_message(trade):
 
     strategy = trade.get("strategy", "RVI")
 
+    if strategy == "RVI":
+        section_name = "SECTION A | RVI"
+
+    elif strategy == "EMA":
+        section_name = "SECTION B | EMA 70/220"
+
+    else:
+        section_name = strategy
+
     lines = [
         "<b>PK BOT V9 - NEW SIGNAL</b>",
         "",
-        f"<b>Strategy: {strategy}</b>",
+        f"<b>{section_name}</b>",
         f"Trade ID: <code>{trade['trade_id']}</code>",
         f"Market: {trade['symbol']}",
         f"Direction: {trade['direction']}",
@@ -755,6 +825,9 @@ def signal_message(trade):
         lines.extend([
             f"RVI Main: {trade['rvi_main']:.6f}",
             f"RVI Signal: {trade['rvi_signal']:.6f}",
+            f"EMA 70: {trade['ema70']:.8f}",
+            f"Close: {trade['filter_close']:.8f}",
+            "Price Filter: Close above/below EMA 70",
             "Strategy: RVI Main/Signal Crossover",
             ""
         ])
@@ -1230,6 +1303,7 @@ def process_market(symbol, ticker, state):
 
     state["scan_count"] += 1
 
+
     # -----------------------------------------------------
     # MONITOR EXISTING TRADES
     # -----------------------------------------------------
@@ -1279,11 +1353,21 @@ def process_market(symbol, ticker, state):
                 trade["result"]
             )
 
+
     # -----------------------------------------------------
-    # NEW SIGNAL SCANNING
+    # INDEPENDENT STRATEGY SCANNING
     # -----------------------------------------------------
 
+    # Each strategy gets its own timeframe priority.
+    # One strategy cannot block the other.
+    # Maximum one new trade per strategy per market per scan.
+
+    completed_strategies = set()
+
     for timeframe in TIMEFRAMES:
+
+        if len(completed_strategies) == 2:
+            break
 
         frame = frames.get(timeframe)
 
@@ -1306,117 +1390,193 @@ def process_market(symbol, ticker, state):
 
         candles = convert_candles(frame)
 
-        if len(candles) < RVI_LENGTH + 4:
-            print(
-                "INSUFFICIENT RVI DATA:",
+
+        # ---------------------------------------------
+        # SECTION A - RVI + EMA 70 PRICE FILTER
+        # ---------------------------------------------
+
+        if "RVI" not in completed_strategies:
+
+            rvi_signal, rvi_reason = detect_rvi_signal(
+                candles,
                 symbol,
                 timeframe
             )
-            continue
-
-        # RVI and EMA are evaluated independently.
-        # RVI is checked first at each timeframe.
-        # Higher timeframe retains priority.
-
-        candidates = []
-
-        rvi_signal, rvi_reason = detect_rvi_signal(
-            candles,
-            symbol,
-            timeframe
-        )
-
-        if rvi_signal is not None:
-            candidates.append(rvi_signal)
-
-        ema_signal, ema_reason = detect_ema_signal(
-            candles,
-            symbol,
-            timeframe
-        )
-
-        if ema_signal is not None:
-            candidates.append(ema_signal)
-
-        print(
-            "SIGNAL CHECK:",
-            symbol,
-            timeframe,
-            "RVI:",
-            rvi_reason,
-            "| EMA:",
-            ema_reason
-        )
-
-        for signal in candidates:
-
-            strategy = signal["strategy"]
-
-            signal_key = (
-                f"{strategy}|{symbol}|{timeframe}|"
-                f"{signal['signal_time']}|"
-                f"{signal['direction']}|"
-                f"{signal['crossover_event']}"
-            )
-
-            if signal_key in state["seen"]:
-                print("DUPLICATE BLOCKED:", signal_key)
-                continue
-
-            trade = calculate_levels(
-                signal,
-                candles
-            )
-
-            if trade is None:
-
-                print(
-                    "NO VALID CONFIRMED SWING:",
-                    signal_key
-                )
-
-                continue
-
-            trade["signal_key"] = signal_key
-
-            chart_path = None
-
-            try:
-
-                chart_path = generate_signal_chart(
-                    frame,
-                    trade
-                )
-
-            except Exception as error:
-
-                print("CHART ERROR:", error)
-
-            state["trades"].append(trade)
-            state["seen"].append(signal_key)
-
-            queue_event(
-                state,
-                trade["trade_id"],
-                "SIGNAL",
-                signal_message(trade),
-                chart_path
-            )
-
-            save_state(state)
 
             print(
-                "NEW SIGNAL QUEUED:",
-                strategy,
-                trade["trade_id"],
+                "SECTION A CHECK:",
                 symbol,
                 timeframe,
-                signal["direction"]
+                "RVI:",
+                rvi_reason
             )
 
-            # Preserve maximum one new trade per market
-            # per scan and higher timeframe priority.
-            return
+            if rvi_signal is not None:
+
+                signal = rvi_signal
+
+                signal_key = (
+                    f"RVI|{symbol}|{timeframe}|"
+                    f"{signal['signal_time']}|"
+                    f"{signal['direction']}|"
+                    f"{signal['crossover_event']}"
+                )
+
+                if signal_key in state["seen"]:
+
+                    print(
+                        "DUPLICATE BLOCKED:",
+                        signal_key
+                    )
+
+                else:
+
+                    trade = calculate_levels(
+                        signal,
+                        candles
+                    )
+
+                    if trade is None:
+
+                        print(
+                            "NO VALID CONFIRMED SWING:",
+                            signal_key
+                        )
+
+                    else:
+
+                        trade["signal_key"] = signal_key
+
+                        chart_path = None
+
+                        try:
+
+                            chart_path = generate_signal_chart(
+                                frame,
+                                trade
+                            )
+
+                        except Exception as error:
+
+                            print("CHART ERROR:", error)
+
+                        state["trades"].append(trade)
+                        state["seen"].append(signal_key)
+
+                        queue_event(
+                            state,
+                            trade["trade_id"],
+                            "SIGNAL",
+                            signal_message(trade),
+                            chart_path
+                        )
+
+                        save_state(state)
+
+                        completed_strategies.add("RVI")
+
+                        print(
+                            "NEW SIGNAL QUEUED:",
+                            "SECTION A RVI",
+                            trade["trade_id"],
+                            symbol,
+                            timeframe,
+                            signal["direction"]
+                        )
+
+
+        # ---------------------------------------------
+        # SECTION B - EMA 70/220 CROSSOVER
+        # ---------------------------------------------
+
+        if "EMA" not in completed_strategies:
+
+            ema_signal, ema_reason = detect_ema_signal(
+                candles,
+                symbol,
+                timeframe
+            )
+
+            print(
+                "SECTION B CHECK:",
+                symbol,
+                timeframe,
+                "EMA:",
+                ema_reason
+            )
+
+            if ema_signal is not None:
+
+                signal = ema_signal
+
+                signal_key = (
+                    f"EMA|{symbol}|{timeframe}|"
+                    f"{signal['signal_time']}|"
+                    f"{signal['direction']}|"
+                    f"{signal['crossover_event']}"
+                )
+
+                if signal_key in state["seen"]:
+
+                    print(
+                        "DUPLICATE BLOCKED:",
+                        signal_key
+                    )
+
+                else:
+
+                    trade = calculate_levels(
+                        signal,
+                        candles
+                    )
+
+                    if trade is None:
+
+                        print(
+                            "NO VALID CONFIRMED SWING:",
+                            signal_key
+                        )
+
+                    else:
+
+                        trade["signal_key"] = signal_key
+
+                        chart_path = None
+
+                        try:
+
+                            chart_path = generate_signal_chart(
+                                frame,
+                                trade
+                            )
+
+                        except Exception as error:
+
+                            print("CHART ERROR:", error)
+
+                        state["trades"].append(trade)
+                        state["seen"].append(signal_key)
+
+                        queue_event(
+                            state,
+                            trade["trade_id"],
+                            "SIGNAL",
+                            signal_message(trade),
+                            chart_path
+                        )
+
+                        save_state(state)
+
+                        completed_strategies.add("EMA")
+
+                        print(
+                            "NEW SIGNAL QUEUED:",
+                            "SECTION B EMA",
+                            trade["trade_id"],
+                            symbol,
+                            timeframe,
+                            signal["direction"]
+                        )
 
 
 # =========================================================
@@ -1426,6 +1586,7 @@ def process_market(symbol, ticker, state):
 def main():
 
     print("=" * 60)
+
     print(BOT_NAME, "STARTED")
     print("Time:", now_bangladesh().isoformat())
 
@@ -1438,6 +1599,10 @@ def main():
     print("Signal Length:", SIGNAL_LENGTH)
     print("BUY Zone:", BUY_LOW, "to", BUY_HIGH)
     print("SELL Zone:", SELL_LOW, "to", SELL_HIGH)
+    print("PRICE FILTER: CLOSE vs EMA", RVI_PRICE_EMA)
+    print("BUY FILTER: CLOSE > EMA 70")
+    print("SELL FILTER: CLOSE < EMA 70")
+    print("CLOSE = EMA 70: NO SIGNAL")
 
     print("")
     print("SECTION B: EMA CROSSOVER")
@@ -1445,10 +1610,11 @@ def main():
     print("EMA Slow:", EMA_SLOW)
     print("BUY: EMA 70 crosses ABOVE EMA 220")
     print("SELL: EMA 70 crosses BELOW EMA 220")
+    print("SECTION B FILTER: UNCHANGED")
 
     print("")
-    print("RVI EMA 120 FILTER: REMOVED")
-    print("Strategy Independence: ENABLED")
+    print("STRATEGY INDEPENDENCE: ENABLED")
+    print("MAX SIGNALS: ONE PER STRATEGY PER MARKET PER SCAN")
 
     print("")
     print("RR: 1:3")
@@ -1465,9 +1631,11 @@ def main():
 
     state = load_state()
 
+
     # Recover previous report confirmation.
     finalize_daily_report(state)
     save_state(state)
+
 
     # Queue daily report.
     try:
@@ -1479,11 +1647,13 @@ def main():
         print("DAILY REPORT QUEUE ERROR:", error)
         traceback.print_exc()
 
+
     # Deliver existing pending events.
     process_outbox(state)
 
     finalize_daily_report(state)
     save_state(state)
+
 
     # Scan all 20 markets.
     for symbol, ticker in MARKETS.items():
@@ -1509,11 +1679,13 @@ def main():
             traceback.print_exc()
             save_state(state)
 
+
     # Deliver new signals and trade results.
     process_outbox(state)
 
     finalize_daily_report(state)
     save_state(state)
+
 
     # Final report.
     print("=" * 60)
