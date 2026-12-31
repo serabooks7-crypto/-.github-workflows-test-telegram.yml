@@ -1060,7 +1060,7 @@
       "signal_message_id": 228,
       "signal_event_id": "13204d0e0b3c3bae2897",
       "signal_sent_at": "2026-12-22T22:30:17.388838+00:00",
-      "last_monitor_candle": "2026-12-31T00:00:00+00:00"
+      "last_monitor_candle": "2026-12-31T02:00:00+00:00"
     },
     {
       "symbol": "USOIL",
@@ -1365,6 +1365,37 @@
       "result_message_id": 270,
       "result_event_id": "1b988a86cc4640cfe060",
       "result_sent_at": "2026-12-30T17:58:21.215585+00:00"
+    },
+    {
+      "strategy": "RVI",
+      "symbol": "USOIL",
+      "timeframe": "4h",
+      "direction": "BUY",
+      "entry_reference": 78.87999725,
+      "rvi_main": -0.38279635019633373,
+      "rvi_signal": -0.47543640440429447,
+      "signal_time": "2026-12-31T00:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "30A21609A2580DA7",
+      "entry": 78.87999725,
+      "sl": 76.18000031,
+      "stop_loss": 76.18000031,
+      "tp1": 86.9799881,
+      "tp": 86.9799881,
+      "take_profit": 86.9799881,
+      "risk_distance": 2.69999695,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2026-12-31T10:07:40.283992+06:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "RVI|USOIL|4h|2026-12-31T00:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 273,
+      "signal_event_id": "8f44189d34c19e3bade3",
+      "signal_sent_at": "2026-12-31T04:07:52.132927+00:00"
     }
   ],
   "seen": [
@@ -1407,7 +1438,8 @@
     "SP500|2h|2026-12-29T16:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
     "SP500|4h|2026-12-29T20:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
     "AUDUSD|1h|2026-12-30T02:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
-    "NZDUSD|30m|2026-12-30T10:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
+    "NZDUSD|30m|2026-12-30T10:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+    "RVI|USOIL|4h|2026-12-31T00:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -2985,11 +3017,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "8f44189d34c19e3bade3",
+      "trade_id": "30A21609A2580DA7",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\n<b>Strategy: RVI</b>\nTrade ID: <code>30A21609A2580DA7</code>\nMarket: USOIL\nDirection: BUY\nTimeframe: 4h\n\nEntry: <code>78.87999725</code>\nSL: <code>76.18000031</code>\nTP1: <code>86.9799881</code>\nRisk Reward: 1:3\n\nRVI Main: -0.382796\nRVI Signal: -0.475436\nStrategy: RVI Main/Signal Crossover\n\nSignal Time: 2026-12-31T00:00:00+00:00\nBangladesh Time: 2026-12-31 10:07:40\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/USOIL_4H_259e758f.png",
+      "status": "SENT",
+      "message_id": 273,
+      "attempts": 1,
+      "created_at": "2026-12-31T04:07:40.551019+00:00",
+      "last_attempt_at": "2026-12-31T04:07:50.261762+00:00",
+      "sent_at": "2026-12-31T04:07:52.132927+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2026-12-31",
   "daily_stats": {},
-  "scan_count": 2128,
+  "scan_count": 2148,
   "data_failures": 0,
   "telegram_failures": 0
 }
