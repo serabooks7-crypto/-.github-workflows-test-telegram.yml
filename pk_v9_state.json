@@ -1414,7 +1414,7 @@
       "signal_message_id": 273,
       "signal_event_id": "8f44189d34c19e3bade3",
       "signal_sent_at": "2026-12-31T04:07:52.132927+00:00",
-      "last_monitor_candle": "2026-12-31T12:00:00+00:00"
+      "last_monitor_candle": "2026-12-31T16:00:00+00:00"
     },
     {
       "strategy": "EMA",
@@ -1439,7 +1439,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2026-12-31T23:17:11.403084+06:00",
-      "last_monitor_candle": "2026-12-31T17:30:00+00:00",
+      "last_monitor_candle": "2026-12-31T19:30:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS",
@@ -3178,7 +3178,7 @@
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2288,
+  "scan_count": 2308,
   "data_failures": 0,
   "telegram_failures": 0
 }
