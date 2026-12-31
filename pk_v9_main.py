@@ -23,14 +23,18 @@ from pk_v9_report import build_daily_report
 
 # =========================================================
 # PK BOT V9 - MASTER ENGINE
-# EMA 120 TREND FILTER ADDED
+# SECTION A: RVI STRATEGY
+# SECTION B: EMA 70/220 CROSSOVER STRATEGY
 # =========================================================
 
 BOT_NAME = "PK BOT V9"
 STATE_FILE = "pk_v9_state.json"
 TZ = ZoneInfo("Asia/Dhaka")
 
-# RVI SETTINGS
+# ---------------------------------------------------------
+# SECTION A - RVI
+# ---------------------------------------------------------
+
 RVI_LENGTH = 8
 SIGNAL_LENGTH = 4
 
@@ -40,10 +44,17 @@ BUY_HIGH = -0.350
 SELL_LOW = 0.350
 SELL_HIGH = 0.700
 
-# EMA TREND FILTER
-EMA_LENGTH = 120
+# ---------------------------------------------------------
+# SECTION B - EMA CROSSOVER
+# ---------------------------------------------------------
 
-# RISK MANAGEMENT
+EMA_FAST = 70
+EMA_SLOW = 220
+
+# ---------------------------------------------------------
+# COMMON RISK MANAGEMENT
+# ---------------------------------------------------------
+
 RISK_REWARD = 3.0
 
 SWING_LEFT = 2
@@ -106,8 +117,8 @@ def load_state():
         return default_state()
 
     try:
-        with open(STATE_FILE, "r", encoding="utf-8") as file:
-            state = json.load(file)
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            state = json.load(f)
 
         base = default_state()
 
@@ -128,10 +139,10 @@ def load_state():
 def save_state(state):
     temp = STATE_FILE + ".tmp"
 
-    with open(temp, "w", encoding="utf-8") as file:
+    with open(temp, "w", encoding="utf-8") as f:
         json.dump(
             state,
-            file,
+            f,
             indent=2,
             default=str,
             ensure_ascii=False
@@ -152,14 +163,29 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-def make_trade_id(symbol, timeframe, signal_time, direction):
-    raw = f"{symbol}|{timeframe}|{signal_time}|{direction}"
-    return hashlib.sha256(raw.encode()).hexdigest()[:16].upper()
+def make_trade_id(
+    symbol,
+    timeframe,
+    signal_time,
+    direction,
+    strategy="RVI"
+):
+    raw = (
+        f"{strategy}|{symbol}|{timeframe}|"
+        f"{signal_time}|{direction}"
+    )
+
+    return hashlib.sha256(
+        raw.encode()
+    ).hexdigest()[:16].upper()
 
 
 def make_event_id(trade_id, event_type):
     raw = f"{trade_id}|{event_type}"
-    return hashlib.sha256(raw.encode()).hexdigest()[:20]
+
+    return hashlib.sha256(
+        raw.encode()
+    ).hexdigest()[:20]
 
 
 # =========================================================
@@ -241,7 +267,9 @@ def download_data(ticker, period="60d", interval="15m"):
         else:
             data.index = data.index.tz_convert("UTC")
 
-        return data[~data.index.duplicated(keep="last")]
+        return data[
+            ~data.index.duplicated(keep="last")
+        ]
 
     except Exception as error:
         print("DOWNLOAD ERROR:", ticker, error)
@@ -257,7 +285,10 @@ def keep_closed_candles(data, minutes):
         return None
 
     now = pd.Timestamp.now(tz="UTC")
-    close_time = data.index + pd.Timedelta(minutes=minutes)
+
+    close_time = (
+        data.index + pd.Timedelta(minutes=minutes)
+    )
 
     return data.loc[close_time <= now].copy()
 
@@ -283,6 +314,7 @@ def build_timeframes(data, ticker):
     }
 
     for tf, (rule, minutes) in rules.items():
+
         resampled = closed_15m.resample(
             rule,
             label="left",
@@ -307,7 +339,10 @@ def build_timeframes(data, ticker):
     )
 
     if daily is not None and not daily.empty:
-        frames["1d"] = keep_closed_candles(daily, 1440)
+        frames["1d"] = keep_closed_candles(
+            daily,
+            1440
+        )
 
     return frames
 
@@ -317,13 +352,11 @@ def build_timeframes(data, ticker):
 # =========================================================
 
 def data_is_fresh(data, timeframe, symbol):
+
     if data is None or data.empty:
         return False
 
     last_time = data.index[-1]
-
-    if last_time.tz is None:
-        last_time = last_time.tz_localize("UTC")
 
     age_hours = (
         pd.Timestamp.now(tz="UTC") - last_time
@@ -354,6 +387,7 @@ def convert_candles(data):
     result = []
 
     for timestamp, row in data.iterrows():
+
         result.append({
             "time": timestamp.isoformat(),
             "open": float(row["open"]),
@@ -366,17 +400,12 @@ def convert_candles(data):
 
 
 # =========================================================
-# EMA 120 CALCULATION
+# EMA CALCULATION
 # =========================================================
 
-def calculate_ema120(candles):
-    """
-    EMA 120 calculated independently for each timeframe.
-    Uses closed candle Close prices only.
-    Requires at least 120 candles.
-    """
+def calculate_ema(candles, length):
 
-    if candles is None or len(candles) < EMA_LENGTH:
+    if candles is None or len(candles) < length:
         return None
 
     closes = pd.Series(
@@ -384,18 +413,13 @@ def calculate_ema120(candles):
         dtype="float64"
     )
 
-    ema = closes.ewm(
-        span=EMA_LENGTH,
+    values = closes.ewm(
+        span=length,
         adjust=False,
-        min_periods=EMA_LENGTH
+        min_periods=length
     ).mean()
 
-    value = ema.iloc[-1]
-
-    if pd.isna(value):
-        return None
-
-    return float(value)
+    return values.tolist()
 
 
 # =========================================================
@@ -403,9 +427,11 @@ def calculate_ema120(candles):
 # =========================================================
 
 def weighted_4(values):
+
     result = [None] * len(values)
 
     for i in range(3, len(values)):
+
         window = values[i - 3:i + 1]
 
         if any(v is None for v in window):
@@ -422,6 +448,7 @@ def weighted_4(values):
 
 
 def calculate_rvi(candles):
+
     numerator = [
         c["close"] - c["open"]
         for c in candles
@@ -438,6 +465,7 @@ def calculate_rvi(candles):
     main = [None] * len(candles)
 
     for i in range(len(candles)):
+
         start = i - RVI_LENGTH + 1
 
         if start < 0:
@@ -462,85 +490,126 @@ def calculate_rvi(candles):
 
 
 # =========================================================
-# RVI + EMA 120 SIGNAL DETECTION
+# SECTION A - RVI SIGNAL DETECTION
 # =========================================================
 
-def detect_signal(candles, symbol, timeframe):
+def detect_rvi_signal(candles, symbol, timeframe):
 
-    if len(candles) < EMA_LENGTH:
-        print(
-            "INSUFFICIENT EMA DATA:",
-            symbol,
-            timeframe,
-            "CANDLES:",
-            len(candles)
-        )
-        return None
-
-    # EMA 120 filter
-    ema120 = calculate_ema120(candles)
-
-    if ema120 is None:
-        return None
-
-    current_close = float(candles[-1]["close"])
-
-    # RVI calculation
     main, signal = calculate_rvi(candles)
+
+    if len(main) < 2:
+        return None, "INSUFFICIENT_RVI_DATA"
 
     pm, cm = main[-2], main[-1]
     ps, cs = signal[-2], signal[-1]
 
     if any(
-        value is None
-        for value in (pm, cm, ps, cs)
+        v is None for v in (pm, cm, ps, cs)
     ):
-        return None
+        return None, "RVI_VALUES_UNAVAILABLE"
 
     direction = None
-
-    # BUY:
-    # RVI bullish crossover + BUY zone
-    # Price must be ABOVE EMA 120
 
     if (
         pm < ps
         and cm > cs
         and BUY_LOW <= cm <= BUY_HIGH
-        and current_close > ema120
     ):
         direction = "BUY"
-
-    # SELL:
-    # RVI bearish crossover + SELL zone
-    # Price must be BELOW EMA 120
 
     elif (
         pm > ps
         and cm < cs
         and SELL_LOW <= cm <= SELL_HIGH
-        and current_close < ema120
     ):
         direction = "SELL"
 
     if direction is None:
-        return None
+        return None, "NO_RVI_CROSSOVER_OR_ZONE"
 
     candle = candles[-1]
 
     return {
+        "strategy": "RVI",
         "symbol": symbol,
         "timeframe": timeframe,
         "direction": direction,
-        "entry_reference": current_close,
-        "ema120": round(ema120, 8),
-        "ema120_close": current_close,
+        "entry_reference": float(candle["close"]),
         "rvi_main": float(cm),
         "rvi_signal": float(cs),
         "signal_time": candle["time"],
         "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
         "status": "PENDING"
-    }
+    }, "SIGNAL_FOUND"
+
+
+# =========================================================
+# SECTION B - EMA 70/220 CROSSOVER
+# =========================================================
+
+def detect_ema_signal(candles, symbol, timeframe):
+
+    if len(candles) < EMA_SLOW + 1:
+        return None, "INSUFFICIENT_EMA_CANDLES"
+
+    ema70 = calculate_ema(candles, EMA_FAST)
+    ema220 = calculate_ema(candles, EMA_SLOW)
+
+    if ema70 is None or ema220 is None:
+        return None, "EMA_CALCULATION_FAILED"
+
+    previous_fast = ema70[-2]
+    current_fast = ema70[-1]
+
+    previous_slow = ema220[-2]
+    current_slow = ema220[-1]
+
+    if any(
+        pd.isna(v)
+        for v in (
+            previous_fast,
+            current_fast,
+            previous_slow,
+            current_slow
+        )
+    ):
+        return None, "EMA_VALUES_UNAVAILABLE"
+
+    direction = None
+
+    # BUY: EMA 70 crosses above EMA 220.
+
+    if (
+        previous_fast <= previous_slow
+        and current_fast > current_slow
+    ):
+        direction = "BUY"
+
+    # SELL: EMA 70 crosses below EMA 220.
+
+    elif (
+        previous_fast >= previous_slow
+        and current_fast < current_slow
+    ):
+        direction = "SELL"
+
+    if direction is None:
+        return None, "NO_EMA_CROSSOVER"
+
+    candle = candles[-1]
+
+    return {
+        "strategy": "EMA",
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "direction": direction,
+        "entry_reference": float(candle["close"]),
+        "ema70": float(current_fast),
+        "ema220": float(current_slow),
+        "signal_time": candle["time"],
+        "crossover_event": "EMA_70_220_CROSS",
+        "status": "PENDING"
+    }, "SIGNAL_FOUND"
 
 
 # =========================================================
@@ -548,6 +617,7 @@ def detect_signal(candles, symbol, timeframe):
 # =========================================================
 
 def find_confirmed_swings(candles):
+
     highs = []
     lows = []
 
@@ -555,6 +625,7 @@ def find_confirmed_swings(candles):
         SWING_LEFT,
         len(candles) - SWING_RIGHT
     ):
+
         high = float(candles[i]["high"])
         low = float(candles[i]["low"])
 
@@ -565,46 +636,53 @@ def find_confirmed_swings(candles):
             high > float(c["high"])
             for c in left + right
         ):
-            highs.append(high)
+            highs.append((i, high))
 
         if all(
             low < float(c["low"])
             for c in left + right
         ):
-            lows.append(low)
+            lows.append((i, low))
 
     return highs, lows
 
 
 # =========================================================
-# TRADE LEVELS - 1:3 RR - TP1 ONLY
+# TRADE LEVELS - RR 1:3 - TP1 ONLY
 # =========================================================
 
 def calculate_levels(signal, candles):
+
     highs, lows = find_confirmed_swings(candles)
 
     entry = float(signal["entry_reference"])
 
     if signal["direction"] == "BUY":
-        if not lows:
+
+        valid_lows = [
+            price for index, price in lows
+            if price < entry
+        ]
+
+        if not valid_lows:
             return None
 
-        sl = float(lows[-1])
-
-        if sl >= entry:
-            return None
+        sl = float(valid_lows[-1])
 
         risk = entry - sl
         tp1 = entry + risk * RISK_REWARD
 
     elif signal["direction"] == "SELL":
-        if not highs:
+
+        valid_highs = [
+            price for index, price in highs
+            if price > entry
+        ]
+
+        if not valid_highs:
             return None
 
-        sl = float(highs[-1])
-
-        if sl <= entry:
-            return None
+        sl = float(valid_highs[-1])
 
         risk = sl - entry
         tp1 = entry - risk * RISK_REWARD
@@ -612,15 +690,20 @@ def calculate_levels(signal, candles):
     else:
         return None
 
+    if risk <= 0:
+        return None
+
     trade = dict(signal)
 
+    trade["trade_id"] = make_trade_id(
+        signal["symbol"],
+        signal["timeframe"],
+        signal["signal_time"],
+        signal["direction"],
+        signal["strategy"]
+    )
+
     trade.update({
-        "trade_id": make_trade_id(
-            signal["symbol"],
-            signal["timeframe"],
-            signal["signal_time"],
-            signal["direction"]
-        ),
         "entry": round(entry, 8),
         "entry_reference": round(entry, 8),
         "sl": round(sl, 8),
@@ -644,36 +727,75 @@ def calculate_levels(signal, candles):
 
 
 # =========================================================
-# TELEGRAM MESSAGE FORMAT
+# TELEGRAM SIGNAL MESSAGE
 # =========================================================
 
 def signal_message(trade):
-    return (
-        "<b>PK BOT V9 - NEW SIGNAL</b>\n\n"
-        f"Trade ID: <code>{trade['trade_id']}</code>\n"
-        f"Market: {trade['symbol']}\n"
-        f"Direction: {trade['direction']}\n"
-        f"Timeframe: {trade['timeframe']}\n\n"
-        f"Entry: <code>{trade['entry']}</code>\n"
-        f"SL: <code>{trade['sl']}</code>\n"
-        f"TP1: <code>{trade['tp1']}</code>\n"
-        "Risk Reward: 1:3\n\n"
-        f"RVI Main: {trade['rvi_main']:.6f}\n"
-        f"RVI Signal: {trade['rvi_signal']:.6f}\n"
-        f"EMA 120: {trade['ema120']}\n"
-        f"Signal Time: {trade['signal_time']}\n"
-        f"Bangladesh Time: {now_bangladesh().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
-        "Trend Filter: EMA 120\n"
-        "SL: Confirmed Swing (2L + 2R)\n"
-        "Target: TP1 Only"
-    )
 
+    strategy = trade.get("strategy", "RVI")
+
+    lines = [
+        "<b>PK BOT V9 - NEW SIGNAL</b>",
+        "",
+        f"<b>Strategy: {strategy}</b>",
+        f"Trade ID: <code>{trade['trade_id']}</code>",
+        f"Market: {trade['symbol']}",
+        f"Direction: {trade['direction']}",
+        f"Timeframe: {trade['timeframe']}",
+        "",
+        f"Entry: <code>{trade['entry']}</code>",
+        f"SL: <code>{trade['sl']}</code>",
+        f"TP1: <code>{trade['tp1']}</code>",
+        "Risk Reward: 1:3",
+        ""
+    ]
+
+    if strategy == "RVI":
+
+        lines.extend([
+            f"RVI Main: {trade['rvi_main']:.6f}",
+            f"RVI Signal: {trade['rvi_signal']:.6f}",
+            "Strategy: RVI Main/Signal Crossover",
+            ""
+        ])
+
+    elif strategy == "EMA":
+
+        lines.extend([
+            f"EMA 70: {trade['ema70']:.8f}",
+            f"EMA 220: {trade['ema220']:.8f}",
+            "Strategy: EMA 70/220 Crossover",
+            ""
+        ])
+
+    lines.extend([
+        f"Signal Time: {trade['signal_time']}",
+        (
+            "Bangladesh Time: "
+            f"{now_bangladesh().strftime('%Y-%m-%d %H:%M:%S')}"
+        ),
+        "",
+        "SL: Confirmed Swing (2L + 2R)",
+        "Target: TP1 Only"
+    ])
+
+    return "\n".join(lines)
+
+
+# =========================================================
+# TRADE RESULT MESSAGE
+# =========================================================
 
 def result_message(trade):
-    tp1 = trade.get("tp1", trade.get("tp"))
+
+    tp1 = trade.get(
+        "tp1",
+        trade.get("tp")
+    )
 
     return (
         "<b>PK BOT V9 - TRADE RESULT</b>\n\n"
+        f"Strategy: {trade.get('strategy', 'RVI')}\n"
         f"Trade ID: <code>{trade['trade_id']}</code>\n"
         f"Market: {trade['symbol']}\n"
         f"Direction: {trade['direction']}\n"
@@ -700,12 +822,14 @@ def queue_event(
     message,
     chart_path=None
 ):
+
     event_id = make_event_id(
         trade_id,
         event_type
     )
 
     for item in state["outbox"]:
+
         if item.get("event_id") == event_id:
             return item
 
@@ -729,7 +853,9 @@ def queue_event(
 # =========================================================
 
 def process_outbox(state):
+
     for event in state.get("outbox", []):
+
         if event.get("status") == "SENT":
             continue
 
@@ -737,24 +863,25 @@ def process_outbox(state):
             continue
 
         event["status"] = "SENDING"
-        event["last_attempt_at"] = now_bangladesh().isoformat()
+        event["last_attempt_at"] = (
+            now_bangladesh().isoformat()
+        )
 
         save_state(state)
 
         try:
+
             updated = deliver_event(event)
 
-            # deliver_event may update event in-place
-            # and return None. Handle both cases.
-
             if isinstance(updated, dict):
+
                 event.update({
                     key: value
                     for key, value in updated.items()
                     if key not in ("success", "error")
                 })
 
-                if updated.get("error") and not event.get("last_error"):
+                if updated.get("error"):
                     event["last_error"] = updated["error"]
 
             trade = next(
@@ -774,6 +901,7 @@ def process_outbox(state):
             )
 
             if confirmed:
+
                 print(
                     "TELEGRAM DELIVERY CONFIRMED:",
                     event.get("event_id"),
@@ -782,9 +910,9 @@ def process_outbox(state):
                 )
 
             else:
-                state["telegram_failures"] = (
-                    state.get("telegram_failures", 0) + 1
-                )
+
+                if event.get("status") != "SENT":
+                    state["telegram_failures"] += 1
 
                 print(
                     "TELEGRAM DELIVERY NOT CONFIRMED:",
@@ -796,13 +924,12 @@ def process_outbox(state):
                 )
 
         except Exception as error:
+
             event["status"] = "RETRY"
             event["last_error"] = str(error)
             event["next_retry_at"] = utc_now().isoformat()
 
-            state["telegram_failures"] = (
-                state.get("telegram_failures", 0) + 1
-            )
+            state["telegram_failures"] += 1
 
             print(
                 "TELEGRAM DELIVERY ERROR:",
@@ -816,10 +943,11 @@ def process_outbox(state):
 
 
 # =========================================================
-# DAILY REPORT - DELIVERY CONFIRMATION
+# DAILY REPORT
 # =========================================================
 
 def daily_report_event_id(report_date):
+
     return make_event_id(
         "DAILY-" + report_date,
         "DAILY_REPORT"
@@ -827,6 +955,7 @@ def daily_report_event_id(report_date):
 
 
 def find_daily_report_event(state, report_date):
+
     event_id = daily_report_event_id(report_date)
 
     return next(
@@ -839,16 +968,21 @@ def find_daily_report_event(state, report_date):
 
 
 def finalize_daily_report(state):
+
     sent_dates = []
 
     for event in state.get("outbox", []):
-        if str(event.get("event_type", "")).upper() != "DAILY_REPORT":
+
+        if str(
+            event.get("event_type", "")
+        ).upper() != "DAILY_REPORT":
             continue
 
         if (
             event.get("status") == "SENT"
             and event.get("message_id") is not None
         ):
+
             report_date = str(
                 event.get("trade_id", "")
             ).replace("DAILY-", "", 1)
@@ -857,16 +991,21 @@ def finalize_daily_report(state):
                 sent_dates.append(report_date)
 
     if sent_dates:
+
         latest_date = max(sent_dates)
 
-        if latest_date > str(state.get("last_report_date", "")):
+        if latest_date > str(
+            state.get("last_report_date", "")
+        ):
             state["last_report_date"] = latest_date
 
 
 def build_report_message(state, now):
+
     report_trades = []
 
     for original in state.get("trades", []):
+
         trade = dict(original)
 
         status = str(
@@ -877,17 +1016,22 @@ def build_report_message(state, now):
             trade["status"] = "ACTIVE"
 
         elif status == "TP_HIT":
+
             trade["status"] = "TP1"
+
             trade["realized_pnl"] = float(
                 trade.get("realized_r", 0)
             )
+
             trade["tp1"] = trade.get(
                 "tp1",
                 trade.get("tp")
             )
 
         elif status == "SL_HIT":
+
             trade["status"] = "SL"
+
             trade["realized_pnl"] = float(
                 trade.get("realized_r", 0)
             )
@@ -910,10 +1054,6 @@ def build_report_message(state, now):
 
 
 def daily_report(state):
-    """
-    Queue today's report at the first available run after midnight.
-    No narrow 00:00-00:04 time window.
-    """
 
     now = now_bangladesh()
     today = now.strftime("%Y-%m-%d")
@@ -924,10 +1064,12 @@ def daily_report(state):
     )
 
     if existing:
+
         if (
             existing.get("status") == "SENT"
             and existing.get("message_id") is not None
         ):
+
             state["last_report_date"] = today
             save_state(state)
 
@@ -938,22 +1080,16 @@ def daily_report(state):
                 existing.get("message_id")
             )
 
-            return
+        else:
 
-        print(
-            "DAILY REPORT ALREADY QUEUED:",
-            today,
-            "STATUS:",
-            existing.get("status")
-        )
+            print(
+                "DAILY REPORT ALREADY QUEUED:",
+                today,
+                "STATUS:",
+                existing.get("status")
+            )
 
         return
-
-    if state.get("last_report_date") == today:
-        print(
-            "LEGACY REPORT DATE FOUND WITHOUT EVENT; RECOVERING:",
-            today
-        )
 
     message = build_report_message(
         state,
@@ -977,7 +1113,9 @@ def daily_report(state):
 # =========================================================
 
 def runtime_text(start, end):
+
     try:
+
         a = datetime.fromisoformat(start)
         b = datetime.fromisoformat(end)
 
@@ -1000,6 +1138,7 @@ def runtime_text(start, end):
 
 
 def monitor_trade(trade, candle):
+
     if trade.get("status") != "ACTIVE":
         return False
 
@@ -1011,10 +1150,12 @@ def monitor_trade(trade, candle):
     )
 
     if trade["direction"] == "BUY":
+
         sl_hit = low <= float(trade["sl"])
         tp_hit = high >= tp1
 
     else:
+
         sl_hit = high >= float(trade["sl"])
         tp_hit = low <= tp1
 
@@ -1026,18 +1167,21 @@ def monitor_trade(trade, candle):
     trade["exit_time"] = now.isoformat()
 
     if sl_hit and tp_hit:
+
         trade["status"] = "AMBIGUOUS"
         trade["result"] = "AMBIGUOUS"
         trade["realized_r"] = 0.0
         trade["exit_price"] = None
 
     elif sl_hit:
+
         trade["status"] = "SL_HIT"
         trade["result"] = "LOSS"
         trade["realized_r"] = -1.0
         trade["exit_price"] = trade["sl"]
 
     else:
+
         trade["status"] = "TP_HIT"
         trade["result"] = "WIN"
         trade["realized_r"] = RISK_REWARD
@@ -1058,9 +1202,11 @@ def monitor_trade(trade, candle):
 # =========================================================
 
 def process_market(symbol, ticker, state):
+
     print("SCANNING:", symbol)
 
     if not market_allowed(symbol):
+
         print("MARKET CLOSED:", symbol)
         return
 
@@ -1071,7 +1217,9 @@ def process_market(symbol, ticker, state):
     )
 
     if data is None:
+
         state["data_failures"] += 1
+
         print("NO DATA:", symbol)
         return
 
@@ -1082,8 +1230,12 @@ def process_market(symbol, ticker, state):
 
     state["scan_count"] += 1
 
-    # Monitor existing trades.
+    # -----------------------------------------------------
+    # MONITOR EXISTING TRADES
+    # -----------------------------------------------------
+
     for trade in state["trades"]:
+
         if (
             trade.get("status") != "ACTIVE"
             or trade.get("symbol") != symbol
@@ -1113,6 +1265,7 @@ def process_market(symbol, ticker, state):
         trade["last_monitor_candle"] = candle_time
 
         if changed:
+
             queue_event(
                 state,
                 trade["trade_id"],
@@ -1126,8 +1279,12 @@ def process_market(symbol, ticker, state):
                 trade["result"]
             )
 
-    # New signal scanning.
+    # -----------------------------------------------------
+    # NEW SIGNAL SCANNING
+    # -----------------------------------------------------
+
     for timeframe in TIMEFRAMES:
+
         frame = frames.get(timeframe)
 
         if frame is None or frame.empty:
@@ -1138,92 +1295,128 @@ def process_market(symbol, ticker, state):
             timeframe,
             symbol
         ):
+
             print(
                 "STALE DATA:",
                 symbol,
                 timeframe
             )
-            continue
 
-        # EMA 120 requires at least 120 closed candles.
-        if len(frame) < EMA_LENGTH:
-            print(
-                "INSUFFICIENT CANDLES:",
-                symbol,
-                timeframe,
-                len(frame)
-            )
             continue
 
         candles = convert_candles(frame)
 
-        signal = detect_signal(
+        if len(candles) < RVI_LENGTH + 4:
+            print(
+                "INSUFFICIENT RVI DATA:",
+                symbol,
+                timeframe
+            )
+            continue
+
+        # RVI and EMA are evaluated independently.
+        # RVI is checked first at each timeframe.
+        # Higher timeframe retains priority.
+
+        candidates = []
+
+        rvi_signal, rvi_reason = detect_rvi_signal(
             candles,
             symbol,
             timeframe
         )
 
-        if signal is None:
-            continue
+        if rvi_signal is not None:
+            candidates.append(rvi_signal)
 
-        signal_key = (
-            f"{symbol}|{timeframe}|{signal['signal_time']}|"
-            f"{signal['direction']}|"
-            f"{signal.get('crossover_event', 'RVI_MAIN_SIGNAL_CROSS')}"
+        ema_signal, ema_reason = detect_ema_signal(
+            candles,
+            symbol,
+            timeframe
         )
 
-        if signal_key in state["seen"]:
-            continue
-
-        trade = calculate_levels(
-            signal,
-            candles
-        )
-
-        if trade is None:
-            print(
-                "NO VALID CONFIRMED SWING:",
-                signal_key
-            )
-            continue
-
-        trade["signal_key"] = signal_key
-
-        chart_path = None
-
-        try:
-            chart_path = generate_signal_chart(
-                frame,
-                trade
-            )
-
-        except Exception as error:
-            print("CHART ERROR:", error)
-
-        state["trades"].append(trade)
-        state["seen"].append(signal_key)
-
-        queue_event(
-            state,
-            trade["trade_id"],
-            "SIGNAL",
-            signal_message(trade),
-            chart_path
-        )
-
-        save_state(state)
+        if ema_signal is not None:
+            candidates.append(ema_signal)
 
         print(
-            "NEW SIGNAL QUEUED:",
-            trade["trade_id"],
+            "SIGNAL CHECK:",
             symbol,
             timeframe,
-            signal["direction"],
-            "EMA120:",
-            signal["ema120"]
+            "RVI:",
+            rvi_reason,
+            "| EMA:",
+            ema_reason
         )
 
-        break
+        for signal in candidates:
+
+            strategy = signal["strategy"]
+
+            signal_key = (
+                f"{strategy}|{symbol}|{timeframe}|"
+                f"{signal['signal_time']}|"
+                f"{signal['direction']}|"
+                f"{signal['crossover_event']}"
+            )
+
+            if signal_key in state["seen"]:
+                print("DUPLICATE BLOCKED:", signal_key)
+                continue
+
+            trade = calculate_levels(
+                signal,
+                candles
+            )
+
+            if trade is None:
+
+                print(
+                    "NO VALID CONFIRMED SWING:",
+                    signal_key
+                )
+
+                continue
+
+            trade["signal_key"] = signal_key
+
+            chart_path = None
+
+            try:
+
+                chart_path = generate_signal_chart(
+                    frame,
+                    trade
+                )
+
+            except Exception as error:
+
+                print("CHART ERROR:", error)
+
+            state["trades"].append(trade)
+            state["seen"].append(signal_key)
+
+            queue_event(
+                state,
+                trade["trade_id"],
+                "SIGNAL",
+                signal_message(trade),
+                chart_path
+            )
+
+            save_state(state)
+
+            print(
+                "NEW SIGNAL QUEUED:",
+                strategy,
+                trade["trade_id"],
+                symbol,
+                timeframe,
+                signal["direction"]
+            )
+
+            # Preserve maximum one new trade per market
+            # per scan and higher timeframe priority.
+            return
 
 
 # =========================================================
@@ -1231,55 +1424,72 @@ def process_market(symbol, ticker, state):
 # =========================================================
 
 def main():
-    print("=" * 55)
+
+    print("=" * 60)
     print(BOT_NAME, "STARTED")
     print("Time:", now_bangladesh().isoformat())
+
     print("Markets:", len(MARKETS))
     print("Timeframe Priority:", TIMEFRAMES)
 
+    print("")
+    print("SECTION A: RVI STRATEGY")
     print("RVI Length:", RVI_LENGTH)
     print("Signal Length:", SIGNAL_LENGTH)
+    print("BUY Zone:", BUY_LOW, "to", BUY_HIGH)
+    print("SELL Zone:", SELL_LOW, "to", SELL_HIGH)
 
-    print("RVI BUY Main Zone: -0.700 to -0.350")
-    print("RVI SELL Main Zone: +0.350 to +0.700")
+    print("")
+    print("SECTION B: EMA CROSSOVER")
+    print("EMA Fast:", EMA_FAST)
+    print("EMA Slow:", EMA_SLOW)
+    print("BUY: EMA 70 crosses ABOVE EMA 220")
+    print("SELL: EMA 70 crosses BELOW EMA 220")
 
-    print("EMA Length:", EMA_LENGTH)
-    print("BUY Filter: Close > EMA 120")
-    print("SELL Filter: Close < EMA 120")
-    print("Close = EMA 120: NO SIGNAL")
+    print("")
+    print("RVI EMA 120 FILTER: REMOVED")
+    print("Strategy Independence: ENABLED")
 
+    print("")
     print("RR: 1:3")
     print("Swing: 2 Left + 2 Right")
     print("TP1 Only: ENABLED")
 
+    print("Closed Candles Only: ENABLED")
+    print("Duplicate Protection: ENABLED")
+
     print("Daily Report: AUTO QUEUE ENABLED")
     print("Report Timezone: Asia/Dhaka")
 
-    print("=" * 55)
+    print("=" * 60)
 
     state = load_state()
 
-    # Recover confirmation from previously completed reports.
+    # Recover previous report confirmation.
     finalize_daily_report(state)
     save_state(state)
 
-    # Queue today's report BEFORE market scanning.
+    # Queue daily report.
     try:
+
         daily_report(state)
 
     except Exception as error:
+
         print("DAILY REPORT QUEUE ERROR:", error)
         traceback.print_exc()
 
-    # Attempt report and other pending deliveries.
+    # Deliver existing pending events.
     process_outbox(state)
 
     finalize_daily_report(state)
     save_state(state)
 
-    # Scan all markets without changing trading rules.
+    # Scan all 20 markets.
     for symbol, ticker in MARKETS.items():
+
         try:
+
             process_market(
                 symbol,
                 ticker,
@@ -1289,6 +1499,7 @@ def main():
             save_state(state)
 
         except Exception as error:
+
             print(
                 "MARKET PROCESS ERROR:",
                 symbol,
@@ -1298,16 +1509,41 @@ def main():
             traceback.print_exc()
             save_state(state)
 
-    # Deliver signals/results created during this run.
+    # Deliver new signals and trade results.
     process_outbox(state)
 
-    # Update report date only from confirmed SENT event.
     finalize_daily_report(state)
     save_state(state)
 
-    print("=" * 55)
+    # Final report.
+    print("=" * 60)
+
     print("SCAN COUNT:", state["scan_count"])
     print("TOTAL TRADES:", len(state["trades"]))
+
+    print(
+        "RVI TRADES:",
+        sum(
+            1 for t in state["trades"]
+            if t.get("strategy", "RVI") == "RVI"
+        )
+    )
+
+    print(
+        "EMA TRADES:",
+        sum(
+            1 for t in state["trades"]
+            if t.get("strategy") == "EMA"
+        )
+    )
+
+    print(
+        "ACTIVE TRADES:",
+        sum(
+            1 for t in state["trades"]
+            if t.get("status") == "ACTIVE"
+        )
+    )
 
     print(
         "PENDING OUTBOX:",
@@ -1333,7 +1569,7 @@ def main():
     )
 
     print(BOT_NAME, "FINISHED")
-    print("=" * 55)
+    print("=" * 60)
 
 
 if __name__ == "__main__":
