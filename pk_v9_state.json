@@ -1505,7 +1505,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2027-01-01T12:48:17.914187+06:00",
-      "last_monitor_candle": "2027-01-01T15:00:00+00:00",
+      "last_monitor_candle": "2027-01-01T16:15:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS",
@@ -1526,7 +1526,7 @@
       "filter_close": 49341.390625,
       "signal_time": "2027-01-01T06:00:00+00:00",
       "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
-      "status": "ACTIVE",
+      "status": "SL_HIT",
       "trade_id": "4BDDEF0B02EE1611",
       "entry": 49341.390625,
       "sl": 48834.05859375,
@@ -1539,14 +1539,23 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2027-01-01T14:40:56.216687+06:00",
-      "last_monitor_candle": "2027-01-01T12:00:00+00:00",
+      "last_monitor_candle": "2027-01-01T14:00:00+00:00",
       "telegram_delivery_status": "PENDING",
-      "result_delivery_status": "NOT_REQUIRED",
+      "result_delivery_status": "SENT",
       "signal_key": "RVI|BTCUSD|2h|2027-01-01T06:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
       "signal_delivery_status": "SENT",
       "signal_message_id": 283,
       "signal_event_id": "1584f2f92d4d13e7d5c2",
-      "signal_sent_at": "2027-01-01T08:41:17.946661+00:00"
+      "signal_sent_at": "2027-01-01T08:41:17.946661+00:00",
+      "exit_time": "2027-01-01T22:56:00.416427+06:00",
+      "exit_candle_time": "2027-01-01T14:00:00+00:00",
+      "result": "LOSS",
+      "realized_r": -1.0,
+      "exit_price": 48834.05859375,
+      "runtime": "0d 8h 15m 4s",
+      "result_message_id": 284,
+      "result_event_id": "4876a0d359ccd0ea6ace",
+      "result_sent_at": "2027-01-01T16:56:18.766509+00:00"
     }
   ],
   "seen": [
@@ -3340,11 +3349,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "4876a0d359ccd0ea6ace",
+      "trade_id": "4BDDEF0B02EE1611",
+      "event_type": "RESULT",
+      "message": "<b>PK BOT V9 - TRADE RESULT</b>\n\nStrategy: RVI\nTrade ID: <code>4BDDEF0B02EE1611</code>\nMarket: BTCUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: 49341.390625\nSL: 48834.05859375\nTP1: 50863.38671875\nResult: LOSS\nRealized R: -1.0R\nEntry Time: 2027-01-01T14:40:56.216687+06:00\nExit Time: 2027-01-01T22:56:00.416427+06:00\nRuntime: 0d 8h 15m 4s",
+      "chart_path": null,
+      "status": "SENT",
+      "message_id": 284,
+      "attempts": 1,
+      "created_at": "2027-01-01T16:56:00.416484+00:00",
+      "last_attempt_at": "2027-01-01T16:56:18.219724+00:00",
+      "sent_at": "2027-01-01T16:56:18.766509+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2408,
+  "scan_count": 2428,
   "data_failures": 0,
   "telegram_failures": 0
 }
