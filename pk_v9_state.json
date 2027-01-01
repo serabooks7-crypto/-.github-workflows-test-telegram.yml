@@ -1505,7 +1505,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2027-01-01T12:48:17.914187+06:00",
-      "last_monitor_candle": "2027-01-01T08:15:00+00:00",
+      "last_monitor_candle": "2027-01-01T15:00:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS",
@@ -1539,7 +1539,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2027-01-01T14:40:56.216687+06:00",
-      "last_monitor_candle": "2027-01-01T06:00:00+00:00",
+      "last_monitor_candle": "2027-01-01T12:00:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "RVI|BTCUSD|2h|2027-01-01T06:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
@@ -3344,7 +3344,7 @@
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2388,
+  "scan_count": 2408,
   "data_failures": 0,
   "telegram_failures": 0
 }
