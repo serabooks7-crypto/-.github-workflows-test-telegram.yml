@@ -1439,7 +1439,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2026-12-31T23:17:11.403084+06:00",
-      "last_monitor_candle": "2026-12-31T19:30:00+00:00",
+      "last_monitor_candle": "2026-12-31T21:30:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS",
@@ -1447,6 +1447,40 @@
       "signal_message_id": 277,
       "signal_event_id": "0c3ad2b6618e83f1700b",
       "signal_sent_at": "2026-12-31T17:17:50.202351+00:00"
+    },
+    {
+      "strategy": "RVI",
+      "symbol": "SP500",
+      "timeframe": "1d",
+      "direction": "SELL",
+      "entry_reference": 7265.60986328,
+      "rvi_main": 0.423132815544158,
+      "rvi_signal": 0.44207293873655024,
+      "ema70": 7402.302035009837,
+      "filter_close": 7265.60986328125,
+      "signal_time": "2026-12-31T00:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "99351B672E285695",
+      "entry": 7265.60986328,
+      "sl": 7436.58984375,
+      "stop_loss": 7436.58984375,
+      "tp1": 6752.66992188,
+      "tp": 6752.66992188,
+      "take_profit": 6752.66992188,
+      "risk_distance": 170.97998047,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2027-01-01T06:11:10.384668+06:00",
+      "last_monitor_candle": "2026-12-31T00:00:00+00:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "RVI|SP500|1d|2026-12-31T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 281,
+      "signal_event_id": "b12ff4fb79bd7db23de7",
+      "signal_sent_at": "2027-01-01T00:11:24.263213+00:00"
     }
   ],
   "seen": [
@@ -1491,7 +1525,8 @@
     "AUDUSD|1h|2026-12-30T02:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "NZDUSD|30m|2026-12-30T10:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "RVI|USOIL|4h|2026-12-31T00:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
-    "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS"
+    "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS",
+    "RVI|SP500|1d|2026-12-31T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -3174,11 +3209,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "b12ff4fb79bd7db23de7",
+      "trade_id": "99351B672E285695",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\n<b>SECTION A | RVI</b>\nTrade ID: <code>99351B672E285695</code>\nMarket: SP500\nDirection: SELL\nTimeframe: 1d\n\nEntry: <code>7265.60986328</code>\nSL: <code>7436.58984375</code>\nTP1: <code>6752.66992188</code>\nRisk Reward: 1:3\n\nRVI Main: 0.423133\nRVI Signal: 0.442073\nEMA 70: 7402.30203501\nClose: 7265.60986328\nPrice Filter: Close above/below EMA 70\nStrategy: RVI Main/Signal Crossover\n\nSignal Time: 2026-12-31T00:00:00+00:00\nBangladesh Time: 2027-01-01 06:11:10\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/SP500_1D_9f4aead7.png",
+      "status": "SENT",
+      "message_id": 281,
+      "attempts": 1,
+      "created_at": "2027-01-01T00:11:10.655790+00:00",
+      "last_attempt_at": "2027-01-01T00:11:22.494240+00:00",
+      "sent_at": "2027-01-01T00:11:24.263213+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2308,
+  "scan_count": 2328,
   "data_failures": 0,
   "telegram_failures": 0
 }
