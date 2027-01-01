@@ -1505,7 +1505,7 @@
       "swing_left": 2,
       "swing_right": 2,
       "entry_time": "2027-01-01T12:48:17.914187+06:00",
-      "last_monitor_candle": "2027-01-01T06:15:00+00:00",
+      "last_monitor_candle": "2027-01-01T08:15:00+00:00",
       "telegram_delivery_status": "PENDING",
       "result_delivery_status": "NOT_REQUIRED",
       "signal_key": "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS",
@@ -1513,6 +1513,40 @@
       "signal_message_id": 282,
       "signal_event_id": "2a45bb5e1c2034be930f",
       "signal_sent_at": "2027-01-01T06:48:20.761274+00:00"
+    },
+    {
+      "strategy": "RVI",
+      "symbol": "BTCUSD",
+      "timeframe": "2h",
+      "direction": "BUY",
+      "entry_reference": 49341.390625,
+      "rvi_main": -0.3629618453631421,
+      "rvi_signal": -0.38190536689812754,
+      "ema70": 49047.8737252835,
+      "filter_close": 49341.390625,
+      "signal_time": "2027-01-01T06:00:00+00:00",
+      "crossover_event": "RVI_MAIN_SIGNAL_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "4BDDEF0B02EE1611",
+      "entry": 49341.390625,
+      "sl": 48834.05859375,
+      "stop_loss": 48834.05859375,
+      "tp1": 50863.38671875,
+      "tp": 50863.38671875,
+      "take_profit": 50863.38671875,
+      "risk_distance": 507.33203125,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2027-01-01T14:40:56.216687+06:00",
+      "last_monitor_candle": "2027-01-01T06:00:00+00:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "RVI|BTCUSD|2h|2027-01-01T06:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 283,
+      "signal_event_id": "1584f2f92d4d13e7d5c2",
+      "signal_sent_at": "2027-01-01T08:41:17.946661+00:00"
     }
   ],
   "seen": [
@@ -1559,7 +1593,8 @@
     "RVI|USOIL|4h|2026-12-31T00:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS",
     "RVI|SP500|1d|2026-12-31T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
-    "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS"
+    "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS",
+    "RVI|BTCUSD|2h|2027-01-01T06:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS"
   ],
   "outbox": [
     {
@@ -3284,11 +3319,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "1584f2f92d4d13e7d5c2",
+      "trade_id": "4BDDEF0B02EE1611",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\n<b>SECTION A | RVI</b>\nTrade ID: <code>4BDDEF0B02EE1611</code>\nMarket: BTCUSD\nDirection: BUY\nTimeframe: 2h\n\nEntry: <code>49341.390625</code>\nSL: <code>48834.05859375</code>\nTP1: <code>50863.38671875</code>\nRisk Reward: 1:3\n\nRVI Main: -0.362962\nRVI Signal: -0.381905\nEMA 70: 49047.87372528\nClose: 49341.39062500\nPrice Filter: Close above/below EMA 70\nStrategy: RVI Main/Signal Crossover\n\nSignal Time: 2027-01-01T06:00:00+00:00\nBangladesh Time: 2027-01-01 14:40:56\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/BTCUSD_2H_8168ffa0.png",
+      "status": "SENT",
+      "message_id": 283,
+      "attempts": 1,
+      "created_at": "2027-01-01T08:40:56.598846+00:00",
+      "last_attempt_at": "2027-01-01T08:41:16.170410+00:00",
+      "sent_at": "2027-01-01T08:41:17.946661+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2368,
+  "scan_count": 2388,
   "data_failures": 0,
   "telegram_failures": 0
 }
