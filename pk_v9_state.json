@@ -1481,6 +1481,38 @@
       "signal_message_id": 281,
       "signal_event_id": "b12ff4fb79bd7db23de7",
       "signal_sent_at": "2027-01-01T00:11:24.263213+00:00"
+    },
+    {
+      "strategy": "EMA",
+      "symbol": "AUDJPY",
+      "timeframe": "15m",
+      "direction": "SELL",
+      "entry_reference": 105.39199829,
+      "ema70": 105.44022082645829,
+      "ema220": 105.44092686921908,
+      "signal_time": "2027-01-01T06:15:00+00:00",
+      "crossover_event": "EMA_70_220_CROSS",
+      "status": "ACTIVE",
+      "trade_id": "6F21A460866F2983",
+      "entry": 105.39199829,
+      "sl": 105.53500366,
+      "stop_loss": 105.53500366,
+      "tp1": 104.96298218,
+      "tp": 104.96298218,
+      "take_profit": 104.96298218,
+      "risk_distance": 0.14300537,
+      "risk_reward": 3.0,
+      "swing_left": 2,
+      "swing_right": 2,
+      "entry_time": "2027-01-01T12:48:17.914187+06:00",
+      "last_monitor_candle": "2027-01-01T06:15:00+00:00",
+      "telegram_delivery_status": "PENDING",
+      "result_delivery_status": "NOT_REQUIRED",
+      "signal_key": "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS",
+      "signal_delivery_status": "SENT",
+      "signal_message_id": 282,
+      "signal_event_id": "2a45bb5e1c2034be930f",
+      "signal_sent_at": "2027-01-01T06:48:20.761274+00:00"
     }
   ],
   "seen": [
@@ -1526,7 +1558,8 @@
     "NZDUSD|30m|2026-12-30T10:30:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "RVI|USOIL|4h|2026-12-31T00:00:00+00:00|BUY|RVI_MAIN_SIGNAL_CROSS",
     "EMA|XAGUSD|30m|2026-12-31T16:30:00+00:00|BUY|EMA_70_220_CROSS",
-    "RVI|SP500|1d|2026-12-31T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS"
+    "RVI|SP500|1d|2026-12-31T00:00:00+00:00|SELL|RVI_MAIN_SIGNAL_CROSS",
+    "EMA|AUDJPY|15m|2027-01-01T06:15:00+00:00|SELL|EMA_70_220_CROSS"
   ],
   "outbox": [
     {
@@ -3230,11 +3263,32 @@
         "http_status": 200,
         "description": null
       }
+    },
+    {
+      "event_id": "2a45bb5e1c2034be930f",
+      "trade_id": "6F21A460866F2983",
+      "event_type": "SIGNAL",
+      "message": "<b>PK BOT V9 - NEW SIGNAL</b>\n\n<b>SECTION B | EMA 70/220</b>\nTrade ID: <code>6F21A460866F2983</code>\nMarket: AUDJPY\nDirection: SELL\nTimeframe: 15m\n\nEntry: <code>105.39199829</code>\nSL: <code>105.53500366</code>\nTP1: <code>104.96298218</code>\nRisk Reward: 1:3\n\nEMA 70: 105.44022083\nEMA 220: 105.44092687\nStrategy: EMA 70/220 Crossover\n\nSignal Time: 2027-01-01T06:15:00+00:00\nBangladesh Time: 2027-01-01 12:48:18\n\nSL: Confirmed Swing (2L + 2R)\nTarget: TP1 Only",
+      "chart_path": "pk_v9_charts/AUDJPY_15M_ade7449f.png",
+      "status": "SENT",
+      "message_id": 282,
+      "attempts": 1,
+      "created_at": "2027-01-01T06:48:18.184149+00:00",
+      "last_attempt_at": "2027-01-01T06:48:18.195970+00:00",
+      "sent_at": "2027-01-01T06:48:20.761274+00:00",
+      "next_retry_at": null,
+      "last_error": null,
+      "last_http_status": 200,
+      "last_response": {
+        "ok": true,
+        "http_status": 200,
+        "description": null
+      }
     }
   ],
   "last_report_date": "2027-01-01",
   "daily_stats": {},
-  "scan_count": 2348,
+  "scan_count": 2368,
   "data_failures": 0,
   "telegram_failures": 0
 }
